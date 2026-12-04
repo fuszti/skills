@@ -110,17 +110,6 @@ Ask for the text, or grill it:
 
 Plain words work too: "help me put together a newsletter essay on X", "this post doesn't land, what's wrong?".
 
-What happens:
-
-1. Claude pulls the raw material out of you first: the story, the numbers, what you believe that others would dispute.
-2. It settles nine layers in order: intent, reader, message, argument, arrangement, flow, surface, media and package
-   (the preview before "see more", the headings, what must not be exposed). You decide; Claude proposes structure and
-   looks up platform facts.
-3. The settled layers are the text spec (`<slug>.spec.md`). Claude drafts from it and tests the draft. The last test
-   is a fresh agent that reads it cold as the target reader.
-
-On the deck, the nine layers replace the software topics, and the cold reader is the reviewer.
-
 ## Under the hood
 
 You rarely call these yourself. `/shorts` and `/grill-deck` load them.

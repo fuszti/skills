@@ -6,8 +6,7 @@ description: Use when putting a text together with the user before it is drafted
 # Architecting texts
 
 A text has a backend. Under the words sit nine layers, and each layer is a set of decisions. Settle them bottom-up,
-like a software spec: what the text must do to whom, then the message tree and its argument, then the arrangement
-and flow, then the surface, media and package. Write the draft from the settled spec. Test the draft top-down.
+like a software spec. Write the draft from the settled spec. Test the draft top-down.
 
 Each decision is one of three kinds of work:
 

@@ -1,7 +1,6 @@
 # The layers in depth
 
-Part of `architecting-texts`: the theory behind each layer, the genre weighting and the sources. Read it when a
-layer is contested, when the user asks why, or when you diagnose a draft and need the vocabulary.
+Part of `architecting-texts`: the theory behind each layer, the genre weighting and the sources.
 
 The mapping of these models onto one stack is a synthesis. Each model was built for its own corpus: Labov for spoken
 personal stories, Swales for research-article introductions, Hyland for academic prose, Mayer for instructional
@@ -31,8 +30,6 @@ memory when the skill was written and were not checked against the source: treat
 ## 1. Intent
 
 - Genre is defined first by shared communicative purpose, not by form (Swales, *Genre Analysis*, 1990).
-- The spec is the difference between the reader's state before the first line and after the last: what they know,
-  believe, feel or do.
 - **Value, not novelty** *(added)* (Larry McEnerney, "The Craft of Writing Effectively", University of Chicago lecture, 2014):
   a text is valuable when it changes what a specific community of readers thinks about a problem they care about.
   Writers signal the problem with the language of instability: *but, however, inconsistent, anomaly, unexpected*.
@@ -110,7 +107,6 @@ deep pattern is clear, a framework is a replaceable part.
   1994): curiosity is a cognitively induced deprivation that arises from a perceived gap in knowledge. It is
   strongest when the reader already has a good guess but is unsure; a gap too wide kills it. Heath & Heath: open the
   gap before you close it. Rule: the gap is concrete and moderate.
-- **Setup → payoff:** every question, number or promise raised early is paid off later.
 - **Rhythm:** sentence length variety, paragraph length, white space. In a feed a line break is a rhythm element, and
   many one-line "dramatic" lines use up the visible lines before the fold.
 
@@ -152,8 +148,7 @@ deep pattern is clear, a framework is a replaceable part.
   headings are meaningful. Headings are the text's API.
 - Titles and headings express the macrostructure (van Dijk): the headline and lead of news, the title and abstract
   of a paper.
-- **The fold:** feeds truncate a post behind "see more"; email shows the sender, subject and preheader. The preview is
-  a second text that must earn the click on its own. Fold positions and length limits are platform behavior and tool
+- **The fold:** feeds truncate a post behind "see more"; email shows the sender, subject and preheader. Fold positions and length limits are platform behavior and tool
   vendors' observations, rarely official: look them up for the target platform when you need them. The values below
   were checked on 2026-12-04 and are starting points for that look-up, not facts:
 
@@ -208,19 +203,6 @@ recalled wording as paraphrase.
 
 No checked source was found for the question "what does the reader believe now, and what do they get wrong?"; the
 nearest is Graff's "they say" move: state the view you answer.
-
-## The five canons, mapped
-
-The five canons come from Roman rhetoric (Cicero; *Rhetorica ad Herennium*), not from Aristotle as the research brief
-had it *(added)*.
-
-| Canon | Layers | Decides |
-|---|---|---|
-| Inventio (invention) | 1–4: intent, reader, message, argument | what we say and why |
-| Dispositio (arrangement) | 5–6: arrangement, flow | in what order, with what dynamics |
-| Elocutio (style) | 7: surface | in which words and voice |
-| Memoria (memory) | 3 and 7: simplicity, concreteness | what stays with the reader |
-| Pronuntiatio / actio (delivery) | 8–9: media, package | how it reaches the reader |
 
 ## Genre weighting
 
