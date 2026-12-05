@@ -1,12 +1,12 @@
 {
   "name": "fuszti-skills",
-  "description": "Explainer video threads and grill-deck for Claude Code",
+  "description": "Explainer video threads, grill-deck and text architecture for Claude Code",
   "owner": { "name": "Fuszti" },
   "plugins": [
     {
       "name": "fuszti-skills",
       "source": ".",
-      "description": "Explainer video threads (/shorts) and grill-deck"
+      "description": "Explainer video threads (/shorts), grill-deck and architecting-texts"
     }
   ]
 }

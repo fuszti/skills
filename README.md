@@ -2,13 +2,16 @@
 
 A Claude Code plugin. This repo is also its marketplace.
 
-You use two skills. The other skills are building blocks that these two load for you.
+You use two skills, and a third loads on its own. The other skills are building blocks that these load for you.
 
 - **`/shorts`:** narrated 16:9 explainer video threads about a pull request, a test run, a trace or any topic.
   Diagrams draw themselves in on the word that names them. Check parts run the check and show it as an experiment.
   The feed stops at each question, and you can ask follow-ups by voice while you watch.
 - **`/grill-deck`:** Claude grills you about a plan, design or decision in a local web app, with question cards,
   live research and voice input. It ends with a ledger of numbered decisions.
+- **`architecting-texts`:** loads when you put a text together with Claude: a post, thread, essay, newsletter or
+  talk. Claude settles what the text says and how it is organized and told, layer by layer, before anything is
+  drafted. Together with `/grill-deck` it turns the deck into a text design session.
 
 ## Install
 
@@ -96,6 +99,16 @@ What happens:
 
 The session lives in `~/.grill-deck/<slug>`: start it again with the same subject to resume. It works with its
 defaults; no setup needed.
+
+## Putting a text together
+
+Ask for the text, or grill it:
+
+```text
+/fuszti-skills:grill-deck a LinkedIn post about how we explain PRs with short videos
+```
+
+Plain words work too: "help me put together a newsletter essay on X", "this post doesn't land, what's wrong?".
 
 ## Under the hood
 
