@@ -387,14 +387,11 @@ class Deck:
             d = next((x for x in self.s["decisions"] if x["id"] == a["id"]), None)
             if d is None or d["status"] == "settled":
                 raise ValueError(f"no open decision {a['id']}")
-            if "choice" in a:
-                i = int(a["choice"])
-                picks = set(d.get("choices") or [])
-                if d.get("multi"):
-                    picks ^= {i}
-                else:
-                    picks = {i}
-                d["choices"] = sorted(picks)
+            if "choices" in a:
+                # a multi-select card arrives with all its picks at once, when the user sends that card
+                d["choices"] = sorted({int(i) for i in a["choices"]})
+            elif "choice" in a:
+                d["choices"] = [int(a["choice"])]
             if "text" in a:
                 d["text"] = a["text"][:4000]
             d["status"] = "answered" if (d.get("choices") or d.get("text")) else "open"

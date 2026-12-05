@@ -2,7 +2,7 @@
 // grill-deck page: renders /api/state, posts answers and chat, and cuts the mic stream into utterances.
 
 const $ = (s, el = document) => el.querySelector(s);
-const ui = { open: new Set(), lastOpen: null, focus: null, vtabs: {}, vseen: {}, drafts: {}, timers: {}, asking: {}, needReason: {} };
+const ui = { open: new Set(), lastOpen: null, focus: null, vtabs: {}, vseen: {}, drafts: {}, timers: {}, asking: {}, picks: {} };
 let S = null;
 let version = -1;
 
@@ -463,15 +463,14 @@ function makeCard(d) {
       e.preventDefault();
       const text = e.target.value.trim();
       const card = S.decisions.find(x => x.id === d.id);
-      if (ui.needReason[d.id] !== undefined) { if (text) chooseWithReason(card, text); return; }
-      if (text || (card && card.status === 'answered' && !card.sent)) answerText(d.id, text);
+      if (text || ui.picks[d.id]?.set.size || (card && card.status === 'answered' && !card.sent)) answerText(d.id, text);
     },
   });
   const body = h('div', { class: 'q-body divider' },
     h('p', { class: 'q-text' }),
     h('div', { class: 'opts', role: 'group', 'aria-label': 'Options' }),
+    h('button', { type: 'button', class: 'btn btn-primary send-picks', onclick: () => answerText(d.id, (ui.drafts[d.id] || '').trim()) }),
     h('div', { class: 'rec' }),
-    h('p', { class: 'why', role: 'status', hidden: true }),
     h('label', { for: 'ans-' + d.id, class: 'eyebrow small', text: 'Your own answer, or just talk' }),
     ta,
     h('div', { class: 'actions' },
@@ -491,8 +490,10 @@ function updateCard(el, d) {
   el.querySelector('.q-head').setAttribute('aria-expanded', String(isOpen));
   el.querySelector('.q-title').textContent = d.title;
   el.querySelector('.q-answer').textContent = d.status === 'answered' ? '→ ' + answerSummary(d) : '';
+  const draft = pickDraft(d);
   const chips = [];
   if (d.status === 'answered') chips.push(['chip acc', 'answered · not sent']);
+  else if (draft?.set.size) chips.push(['chip acc', `${draft.set.size} picked · not sent`]);
   const asked = pendingRequests(d.id);
   for (const [kind, a] of Object.entries(ACTIONS)) {
     const r = asked[kind];
@@ -515,7 +516,7 @@ function updateCard(el, d) {
     c.includes('live-chip') ? h('span', { class: 'dot live', style: 'width:6px;height:6px;background:currentColor' }) : null, t)));
   el.querySelector('.q-text').textContent = d.body || '';
   const opts = d.options || [];
-  const picks = new Set(d.choices || []);
+  const picks = draft ? draft.set : new Set(d.choices || []);
   const sig = JSON.stringify([opts, d.recommendedOption, [...picks]]);
   if (sig !== el._sig) {
     el._sig = sig;
@@ -525,15 +526,16 @@ function updateCard(el, d) {
       i === d.recommendedOption ? h('span', { class: 'chip ok', text: 'recommended' }) : null)));
   }
   el.querySelector('.opts').style.display = opts.length ? '' : 'none';
+  const sendPicks = el.querySelector('.send-picks');
+  const n = draft ? draft.set.size : 0;
+  sendPicks.style.display = d.multi && opts.length ? '' : 'none';
+  sendPicks.disabled = !n;
+  sendPicks.textContent = n ? `Send ${n} pick${n > 1 ? 's' : ''}` : 'Pick all that apply, then send';
   const guarded = guardOn(d);
   el.querySelector('.rec').replaceChildren(
     h('div', {}, h('b', { text: 'Recommended' }), ` · ${d.recommendation || ''}`),
     d.flip ? h('div', { class: 'flip' }, h('b', { text: 'What would change this' }), ` · ${d.flip}`) : '',
     d.counter && guarded ? h('div', { class: 'flip counter' }, h('b', { text: 'Strongest case against' }), ` · ${d.counter}`) : '');
-  const why = el.querySelector('.why');
-  const asking = ui.needReason[d.id] !== undefined;
-  why.hidden = !asking;
-  why.textContent = asking ? `Why option ${ui.needReason[d.id] + 1}? ${d.stake === 'high' ? 'This one is hard to undo.' : `You accepted ${S.guard.streak} recommendations in a row.`} One line, then Enter.` : '';
   const ta = el.querySelector('textarea');
   if (document.activeElement !== ta) ta.value = ui.drafts[d.id] ?? d.text ?? '';
 }
@@ -552,46 +554,49 @@ function toggleCard(id) {
   });
 }
 
-// a high-stake card, or a run of fast recommended picks, asks for one line of reason before it sends
+// a high-stake card, or a run of fast recommended picks, shows the strongest case against the recommendation
 const guardOn = d => d.stake === 'high' || (S.guard && S.guard.streak >= S.guard.limit);
+
+// multi-select picks stay in the page, like a typed draft, until that card is sent; other sends leave them alone
+function pickDraft(d) {
+  const p = ui.picks[d.id];
+  if (p && (!d.multi || p.opts !== JSON.stringify(d.options || []))) delete ui.picks[d.id];
+  return ui.picks[d.id] || null;
+}
 
 async function choose(d, i) {
   const note = (ui.drafts[d.id] || '').trim();
-  if (!d.multi && i === d.recommendedOption && guardOn(d) && !note) {
-    ui.needReason[d.id] = i;
-    ui.open.add(d.id);
-    ui.lastOpen = d.id;
+  d = S.decisions.find(x => x.id === d.id) || d;  // the option buttons outlive an update that makes the card multi
+  if (d.multi) {
+    const p = pickDraft(d) || (ui.picks[d.id] = { opts: JSON.stringify(d.options || []), set: new Set(d.choices || []) });
+    if (p.set.has(i)) p.set.delete(i);
+    else p.set.add(i);
     render();
-    $('#ans-' + d.id)?.focus();
     return;
   }
-  delete ui.needReason[d.id];
-  if (!d.multi) { ui.open.delete(d.id); if (ui.lastOpen === d.id) ui.lastOpen = null; }
+  ui.open.delete(d.id);
+  if (ui.lastOpen === d.id) ui.lastOpen = null;
   // a single choice is a complete answer: it goes to Claude at once (with a typed note, if any)
   try {
-    await post('/api/answer', d.multi ? { id: d.id, choice: i } : { id: d.id, choice: i, text: note, send: true });
-    if (!d.multi) delete ui.drafts[d.id];
+    await post('/api/answer', { id: d.id, choice: i, text: note, send: true });
+    delete ui.drafts[d.id];
     await refresh();
   } catch (e) { alertLine(`Not sent: ${e.message}`); }
 }
 
-async function chooseWithReason(d, text) {
-  const i = ui.needReason[d.id];
-  delete ui.needReason[d.id];
-  ui.open.delete(d.id);
-  if (ui.lastOpen === d.id) ui.lastOpen = null;
-  try { await post('/api/answer', { id: d.id, choice: i, text, send: true }); delete ui.drafts[d.id]; await refresh(); }
-  catch (e) { alertLine(`Not sent: ${e.message}`); }
-}
-
 async function answerText(id, text) {
+  const p = ui.picks[id];
   ui.open.delete(id);
   if (ui.lastOpen === id) ui.lastOpen = null;
-  try { await post('/api/answer', { id, text, send: true }); delete ui.drafts[id]; await refresh(); }
-  catch (e) { alertLine(`Not sent: ${e.message}`); }
+  try {
+    await post('/api/answer', { id, text, send: true, ...(p ? { choices: [...p.set] } : {}) });
+    delete ui.drafts[id];
+    delete ui.picks[id];
+    await refresh();
+  } catch (e) { alertLine(`Not sent: ${e.message}`); }
 }
 
-const drafted = () => Object.entries(ui.drafts).filter(([id, t]) => t.trim() && cards.has(id));
+const drafted = () => [...cards.keys()].filter(id => (ui.drafts[id] || '').trim() || ui.picks[id]?.set.size);
 
 function pendingCount() {
   if (!S) return 0;
@@ -608,7 +613,13 @@ function paintSend() {
 // the header Send: what you said (the judge may be wrong), plus multi-select picks and typed card drafts
 async function sendAnswers() {
   try {
-    for (const [id, text] of drafted()) { await post('/api/answer', { id, text: text.trim() }); delete ui.drafts[id]; }
+    for (const id of drafted()) {
+      const text = (ui.drafts[id] || '').trim();
+      const p = ui.picks[id];
+      await post('/api/answer', { id, ...(text ? { text } : {}), ...(p ? { choices: [...p.set] } : {}) });
+      delete ui.drafts[id];
+      delete ui.picks[id];
+    }
     await post('/api/send');
     await refresh();
   } catch (e) { alertLine(`Not sent: ${e.message}`); }

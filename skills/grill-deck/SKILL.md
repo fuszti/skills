@@ -99,7 +99,7 @@ Send it with `$D update` and a JSON document on stdin (`$D update <<'EOF' … EO
   - `stake: "high"` for a decision that is hard to undo.
   - `counter`: the strongest argument against your recommendation, one line. Give it on every card with options.
     The deck shows it on high-stake cards, and on every card after the user accepted `streak_guard` (default 5)
-    recommendations in a row, each within `streak_gap_seconds` (default 60). Then it also asks the user for a one-line reason.
+    recommendations in a row, each within `streak_gap_seconds` (default 60).
   - `default: true` for a low-stake card where your recommendation is a safe default. With two or more of them on
     the frontier, the deck offers "Accept all N recommendations", so attention goes to the cards that matter.
   - `verify`: how to check this decision in the built code, one line. `export` writes it into the ledger.
@@ -111,13 +111,13 @@ Rules:
 - The **frontier** is every unsettled decision whose prereqs are settled. Send the whole frontier; a question that
   depends on an open one waits for a later round.
 - After each update, end your turn with one short line ("Round 2 is on the deck."). Never repeat the questions in chat.
-- A card the user answered but has not sent (a multi-select pick before Enter) keeps the user's answer; your update
-  can reword it but not settle it.
+- A card the user answered but has not sent keeps the user's answer; your update can reword it but not settle it.
 
 ## Answers arrive
 
 The user's input is free text, as in classic grill-me: you decide what it answers. The deck sends it at once (a click
-on an option, Enter in a card or the message box, the Send button, or the Haiku judge after speech) as one message:
+on an option, Enter in a card or the message box, the Send button, or the Haiku judge after speech) as one message
+(the picks on a multi-select card wait until the user sends that card or presses the header Send):
 
 ```
 [grill-deck <slug>] Input (round N):
@@ -285,7 +285,7 @@ optional. The comments below explain the keys; the real file is plain JSON witho
   "judge_model": "haiku",
   "voice_languages": ["en"],      // the language packs the noise filter and the judge use (scripts/languages.json)
   "languages": { "de": { "name": "German", "short_answers": ["ja", "nein"], "connectives": ["und", "aber"] } },
-  "streak_guard": 5,              // fast recommended picks in a row before the deck asks for a reason
+  "streak_guard": 5,              // fast recommended picks in a row before every card shows `counter`
   "streak_gap_seconds": 60,       // a pick within this time of the previous one counts toward the streak
   "send_countdown": 3.0,
   "stop_without_page_minutes": 10,  // no open deck page this long → the server stops (0: never)
