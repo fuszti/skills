@@ -52,11 +52,15 @@ PALM = [0, 5, 9, 13, 17]
 # Live-tunable from the page (POST /api/settings). Distances on the hand are in hand sizes (wrist to middle knuckle).
 SETTINGS = {
     "hand": "right",  # right | left | any
-    "mapping": "absolute",  # absolute: a box of the camera image is the screen; relative: a trackpad
+    "mapping": "absolute",  # absolute: a box of the camera image is the screen; relative: a trackpad (fist = lift)
     "box_cx": 0.62,  # absolute: centre of the box (fraction of the image)
     "box_cy": 0.45,
     "box_w": 0.5,  # absolute: box width (fraction of the image width); height follows the screen's shape
-    "rel_gain": 2.0,  # relative: screen widths per image width
+    "rel_slow": 0.6,  # relative: cursor points per image px while the hand moves slowly (fine, precise)
+    "rel_fast": 5.0,  # relative: ... while it moves fast (a quick sweep crosses the screen)
+    "rel_slow_v": 0.3,  # relative: at or below this hand speed (hand sizes per second) the slow gain applies
+    "rel_fast_v": 2.5,  # relative: at or above this one the fast gain
+    "rel_floor": 0.05,  # relative: a hand slower than this is jitter, the cursor stays
     "min_cutoff": 0.8,  # One Euro filter (Hz): lower = steadier but laggier when slow
     "beta": 0.004,  # One Euro filter: higher = less lag when fast
     "sticky_px": 6.0,  # the cursor ignores target moves smaller than this
@@ -82,7 +86,8 @@ def dist(a, b):
 
 
 class OneEuro:
-    def __init__(self):
+    def __init__(self, beta=0.0):
+        self.beta = beta  # 0: SETTINGS["beta"], tuned for screen points; the palm filter in image px needs its own
         self.x = None
         self.dx = 0.0
         self.t = None
@@ -102,7 +107,7 @@ class OneEuro:
             return 1.0 / (1.0 + tau / dt)
 
         self.dx += alpha(1.0) * ((x - self.x) / dt - self.dx)
-        cutoff = SETTINGS["min_cutoff"] + SETTINGS["beta"] * abs(self.dx)
+        cutoff = SETTINGS["min_cutoff"] + (self.beta or SETTINGS["beta"]) * abs(self.dx)
         self.x += alpha(cutoff) * (x - self.x)
         return self.x
 
@@ -317,7 +322,8 @@ class Controller:
         self.sfx, self.sfy = OneEuro(), OneEuro()  # the hand while it holds the page
         self.cursor = None
         self.posted = collections.deque(maxlen=3)
-        self.anchor = None  # relative mapping: (cursor, palm_px) at the last re-anchor
+        self.pfx, self.pfy = OneEuro(0.01), OneEuro(0.01)  # relative mapping: the palm in image px
+        self.rel = None  # relative mapping: filtered palm, time, hand size and the cursor target since the re-anchor
         self.reanchor = True
         self.scroll_ref, self.scroll_acc, self.scroll_end_t = None, [0.0, 0.0], -1e9
         self.t_prev = None
@@ -571,19 +577,26 @@ class Controller:
                 self.fx.reset(self.cursor[0], t)
                 self.fy.reset(self.cursor[1], t)
                 self.reanchor = False
-        else:
-            if self.reanchor or self.anchor is None:
-                self.anchor = (self.cursor, f["palm_px"])
-                self.fx.reset(self.cursor[0], t)
-                self.fy.reset(self.cursor[1], t)
+        else:  # a trackpad with pointer acceleration: a slow hand moves the cursor finely, a fast one far
+            p, r = f["palm_px"], self.rel
+            if self.reanchor or r is None or t - r["t"] > 0.2:  # a fist, a click, a gap: start again from here
+                self.pfx.reset(p[0], t)
+                self.pfy.reset(p[1], t)
+                self.rel = {"palm": p, "t": t, "size": f["size"], "pos": self.cursor}
                 self.reanchor = False
-            (cx, cy), (px, py) = self.anchor
-            k = m.w * S["rel_gain"] / f["wh"][0]  # screen px per image px
-            tx, ty = cx + (f["palm_px"][0] - px) * k, cy + (f["palm_px"][1] - py) * k
-            ctx, cty = m.clamp(tx, ty)
-            if (ctx, cty) != (tx, ty):  # at the edge: slide the anchor so moving back responds at once
-                self.anchor = ((cx + ctx - tx, cy + cty - ty), (px, py))
-                tx, ty = ctx, cty
+                return
+            sx, sy = self.pfx(p[0], t), self.pfy(p[1], t)  # filter first: summed raw deltas would drift
+            dx, dy = sx - r["palm"][0], sy - r["palm"][1]
+            v = math.hypot(dx, dy) / max(t - r["t"], 1e-3) / r["size"]  # hand sizes per second
+            r["palm"], r["t"] = (sx, sy), t
+            r["size"] += 0.1 * (f["size"] - r["size"])
+            if v < S["rel_floor"]:
+                return
+            a = min(max((v - S["rel_slow_v"]) / (S["rel_fast_v"] - S["rel_slow_v"]), 0.0), 1.0)
+            k = S["rel_slow"] + (S["rel_fast"] - S["rel_slow"]) * a * a * (3 - 2 * a)  # points per image px
+            r["pos"] = m.clamp(r["pos"][0] + dx * k, r["pos"][1] + dy * k)  # at an edge nothing piles up
+            self.put(*r["pos"])  # no sticky zone: on a summed target it would be backlash
+            return
         fx, fy = self.fx(tx, t), self.fy(ty, t)
         cx, cy = self.cursor
         d = dist((fx, fy), (cx, cy))
