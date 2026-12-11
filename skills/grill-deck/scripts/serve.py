@@ -7,11 +7,15 @@ deck-server runs this file under uv with the Whisper backend for the platform (s
 It is the only writer of <session_dir>/state.json. Claude and its background agents change the state through
 deck.py (HTTP on 127.0.0.1); the page reads /api/state every second.
 
-Voice: the page cuts the mic stream into utterances (browser VAD) and posts 16 kHz WAV to /api/utterance. Whisper
-(local, language detected per utterance; stt.py: mlx on Apple Silicon, faster-whisper elsewhere) writes the text;
-a Haiku judge (`claude -p`, no tools, no context) decides whether the user finished a thought. If so, the answers
-and the talk go to the session after a short undo window, with `agent-deck session send --no-wait` (Claude Code
-queues a message that arrives mid-turn).
+Voice ("voice": "hub", the default): the shared handless hub (skills/handless) owns the mic, one native stream and
+one Whisper for every app. While this deck is the hub's active listener, the hub POSTs each utterance to /api/heard;
+"Computer, ..." is a hub command and never comes here. The page's mic button moves the talk to this deck or away.
+"voice": "page" (also the fallback when the hub cannot start): the page cuts the mic stream into utterances (browser
+VAD) and posts 16 kHz WAV to /api/utterance, and Whisper in this server (local, language detected per utterance;
+stt.py: mlx on Apple Silicon, faster-whisper elsewhere) writes the text.
+Either way a Haiku judge (`claude -p`, no tools, no context) decides whether the user finished a thought. If so, the
+answers and the talk go to the session after a short undo window, with `agent-deck session send --no-wait` (Claude
+Code queues a message that arrives mid-turn).
 
 Messages reach the Claude Code session that started the deck: without agent-deck they go to
 <session_dir>/outbox.jsonl, and that session's `deck.py <session_dir> inbox --wait` (in the background) exits with
@@ -39,7 +43,9 @@ import stt
 SKILL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(SKILL, "app")
 CONFIG = os.environ.get("GRILL_DECK_CONFIG", os.path.expanduser("~/.config/grill-deck/config.json"))
+HANDLESS = os.path.join(os.path.dirname(SKILL), "handless", "scripts")
 DEFAULTS = {
+    "voice": "hub",  # "hub": the shared handless hub hears; "page": the page's mic and Whisper in this server
     "whisper_model": "mlx-community/whisper-large-v3-turbo",
     "judge_model": "haiku",
     "send_countdown": 3.0,
@@ -250,6 +256,8 @@ class Deck:
             if isinstance(v, dict):
                 self.s["visuals"][qid] = [{"id": f"v-{qid}", "title": v.get("title") or "Visual", **v}]
         self.s["pending"] = {"state": "idle"}
+        self.voice = None  # a HubVoice in hub mode
+        self.voice_pending = False  # hub mode, while joining the hub (a cold hub takes ~20 s to start)
         self.judge_gen = 0
         self.timer = None
         self.last_page = self.last_input = time.time()
@@ -285,6 +293,9 @@ class Deck:
             "maxProbes": out.get("depth", {}).get("maxProbes"),
             "maxRounds": out.get("depth", {}).get("maxRounds"),
         }
+        out["voice"] = (self.voice.cache if self.voice else
+                        {"mode": "hub", "starting": True, "focused": False, "mic": False, "ready": False, "error": ""}
+                        if self.voice_pending else {"mode": "page"})
         return out
 
     # --- tree, processes, visuals (from deck.py)
@@ -455,6 +466,15 @@ class Deck:
             gen = self.judge_gen
             self.save()
         threading.Thread(target=self.run_judge, args=(gen,), daemon=True).start()
+
+    def heard(self, h):
+        """What the user said, from the handless hub: the drop rule of transcribe(), then the page mic's path."""
+        text, seconds = str(h.get("text") or "").strip(), float(h.get("seconds") or 0)
+        if text.lower() in self.lang["hallucinations"] and seconds < 2.5:
+            text = ""
+        if text:
+            self.utterance(text, seconds)
+        return {"text": text, "seconds": round(seconds, 1)}
 
     def run_judge(self, gen):
         with self.lock:
@@ -804,6 +824,65 @@ def transcribe(model, wav_bytes, wait=True, hallucinations=frozenset()):
     return text, seconds
 
 
+# ---------------------------------------------------------------- voice hub
+
+
+class HubVoice:
+    """This deck as a listener of the handless hub: the hub's voice state for the page, and the page's mic button."""
+
+    def __init__(self, deck, hub):
+        self.deck, self.hub = deck, hub
+        self.cache = {"mode": "hub", "focused": False, "mic": False, "ready": False, "speaking": False,
+                      "transcribing": False, "wake_word": "computer", "error": ""}
+
+    @classmethod
+    def join(cls, deck, port):
+        """Register at the hub (started when it is not running) and take the talk; None when the hub cannot start."""
+        try:
+            sys.path.insert(0, HANDLESS)
+            from hubclient import HubClient
+        except ImportError:
+            return None
+        hub = HubClient(f"grill-deck:{os.path.basename(deck.root)}", f"grill-deck: {deck.s['title']}",
+                        f"http://127.0.0.1:{port}/api/heard", log=lambda m: print(m, flush=True))
+        try:
+            ok = hub.connect(start=True, focus=True)
+        except Exception:
+            ok = False
+        if not ok:
+            hub.close()
+            return None
+        voice = cls(deck, hub)
+        voice.refresh()
+        threading.Thread(target=voice.watch, daemon=True).start()
+        return voice
+
+    def refresh(self):
+        try:
+            v = self.hub.voice()
+            self.cache = {"mode": "hub", "focused": v.get("active") == self.hub.id, "error": v.get("error") or "",
+                          **{k: v.get(k) for k in ("mic", "ready", "speaking", "transcribing", "wake_word")}}
+        except Exception:
+            self.cache = {**self.cache, "focused": False, "speaking": False, "transcribing": False,
+                          "error": "the voice hub does not answer"}
+        return self.cache
+
+    def watch(self):
+        # one hub read a second, so /api/state never waits for the hub
+        while not self.hub.stop.wait(1):
+            self.refresh()
+
+    def set_mic(self, on):
+        """The mic button: on sends what the user says to this deck; off leaves the hub listening for commands."""
+        try:
+            self.hub.focus(on)
+            if on and not self.hub.voice().get("mic"):
+                self.hub.mic(True)
+        except OSError as exc:
+            raise ValueError(f"the voice hub does not answer: {exc}") from exc
+        return {"voice": self.refresh()}
+
+
 # ---------------------------------------------------------------- HTTP
 
 
@@ -855,10 +934,14 @@ def make_handler(deck):
             if not 0 < size <= MAX_BODY:
                 return self.reply(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "size"})
             body = self.rfile.read(size)
-            if path not in ("/api/utterance", "/api/partial"):
-                # mic noise reaches /api/utterance all the time; real speech counts when send_all sends it
+            if path not in ("/api/utterance", "/api/partial", "/api/heard"):
+                # mic noise reaches /api/utterance (/api/heard from the hub) all the time; real speech counts when
+                # send_all sends it
                 deck.last_input = time.time()
             try:
+                if path in ("/api/utterance", "/api/partial") and (deck.voice or deck.voice_pending):
+                    # a page from before the hub: this server holds no Whisper in hub mode
+                    return self.reply(HTTPStatus.CONFLICT, {"error": "voice goes through the handless hub"})
                 if path == "/api/utterance":
                     text, seconds = transcribe(deck.cfg["whisper_model"], body, hallucinations=deck.lang["hallucinations"])
                     if text:
@@ -885,7 +968,10 @@ def make_handler(deck):
                     "/api/visual-lint": deck.visual_lint,
                     "/api/outcome": deck.outcome,
                     "/api/stop": lambda d: deck.stop("stop requested"),
+                    "/api/heard": deck.heard,
                 }
+                if deck.voice:
+                    routes["/api/mic"] = lambda d: deck.voice.set_mic(bool(d.get("on")))
                 if path not in routes:
                     return self.reply(HTTPStatus.NOT_FOUND, {"error": "not_found"})
                 return self.reply(HTTPStatus.OK, routes[path](data))
@@ -939,7 +1025,20 @@ def main():
     url = f"http://localhost:{candidate}/"
     how = f"agent-deck {session}" if session else "outbox.jsonl; run `deck.py <dir> inbox --wait` in the background"
     print(f"deck: {url}  delivery: {how}", flush=True)
-    threading.Thread(target=warmup, args=(cfg["whisper_model"],), daemon=True).start()
+    def join_hub():
+        # in the background: deck.py calls must not wait while a cold hub starts
+        deck.voice = HubVoice.join(deck, candidate)
+        deck.voice_pending = False
+        print("voice: the handless hub; say \"Computer, ...\" for a command" if deck.voice
+              else "voice: the handless hub did not start; this run uses the page's mic and Whisper", flush=True)
+        if not deck.voice:
+            warmup(cfg["whisper_model"])
+
+    if cfg["voice"] == "hub":
+        deck.voice_pending = True
+        threading.Thread(target=join_hub, daemon=True).start()
+    else:
+        threading.Thread(target=warmup, args=(cfg["whisper_model"],), daemon=True).start()
     threading.Thread(target=deck.poll_session, daemon=True).start()
     threading.Thread(target=deck.watchdog, daemon=True).start()
     if "--no-open" not in args:
@@ -948,6 +1047,8 @@ def main():
         srv.serve_forever()
     finally:
         os.remove(info)
+        if deck.voice:
+            deck.voice.hub.close()
 
 
 if __name__ == "__main__":
