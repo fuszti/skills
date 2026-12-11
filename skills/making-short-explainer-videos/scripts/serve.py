@@ -127,8 +127,7 @@ class HubVoice:
             title = json.load(open(os.path.join(project, "site", "parts.json"))).get("page", {}).get("title")
             name = os.path.basename(project)
             hub = HubClient(f"shorts:{name}", f"shorts: {title or name}", f"http://127.0.0.1:{port}/api/heard")
-            if not hub.connect(start=True, focus=False):
-                hub.close()
+            if not hub.connect(focus=False):
                 hub = None
         except Exception:
             hub = None

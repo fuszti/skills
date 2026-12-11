@@ -7,15 +7,16 @@ deck-server runs this file under uv with the Whisper backend for the platform (s
 It is the only writer of <session_dir>/state.json. Claude and its background agents change the state through
 deck.py (HTTP on 127.0.0.1); the page reads /api/state every second.
 
-Voice ("voice": "hub", the default): the shared handless hub (skills/handless) owns the mic, one native stream and
-one Whisper for every app. While this deck is the hub's active listener, the hub POSTs each utterance to /api/heard;
-"Computer, ..." is a hub command and never comes here. The page's mic button moves the talk to this deck or away.
-"voice": "page" (also the fallback when the hub cannot start): the page cuts the mic stream into utterances (browser
-VAD) and posts 16 kHz WAV to /api/utterance, and Whisper in this server (local, language detected per utterance;
-stt.py: mlx on Apple Silicon, faster-whisper elsewhere) writes the text.
-Either way a Haiku judge (`claude -p`, no tools, no context) decides whether the user finished a thought. If so, the
-answers and the talk go to the session after a short undo window, with `agent-deck session send --no-wait` (Claude
-Code queues a message that arrives mid-turn).
+Voice: the page cuts the mic stream into utterances (browser VAD) and posts 16 kHz WAV to /api/utterance. Whisper
+(local, language detected per utterance; stt.py: mlx on Apple Silicon, faster-whisper elsewhere) writes the text;
+a Haiku judge (`claude -p`, no tools, no context) decides whether the user finished a thought. If so, the answers
+and the talk go to the session after a short undo window, with `agent-deck session send --no-wait` (Claude Code
+queues a message that arrives mid-turn).
+
+That is "voice": "page", also the fallback when the hub cannot start. By default ("voice": "hub") the shared handless
+hub (skills/handless) owns the mic, one native stream and one Whisper for every app instead: while this deck is the
+hub's active listener, the hub POSTs each utterance's text to /api/heard, which goes on to the judge. "Computer, ..."
+is a hub command and never comes here. The page's mic button moves the talk to this deck or away.
 
 Messages reach the Claude Code session that started the deck: without agent-deck they go to
 <session_dir>/outbox.jsonl, and that session's `deck.py <session_dir> inbox --wait` (in the background) exits with
@@ -830,8 +831,8 @@ def transcribe(model, wav_bytes, wait=True, hallucinations=frozenset()):
 class HubVoice:
     """This deck as a listener of the handless hub: the hub's voice state for the page, and the page's mic button."""
 
-    def __init__(self, deck, hub):
-        self.deck, self.hub = deck, hub
+    def __init__(self, hub):
+        self.hub = hub
         self.cache = {"mode": "hub", "focused": False, "mic": False, "ready": False, "speaking": False,
                       "transcribing": False, "wake_word": "computer", "error": ""}
 
@@ -844,15 +845,14 @@ class HubVoice:
         except ImportError:
             return None
         hub = HubClient(f"grill-deck:{os.path.basename(deck.root)}", f"grill-deck: {deck.s['title']}",
-                        f"http://127.0.0.1:{port}/api/heard", log=lambda m: print(m, flush=True))
+                        f"http://127.0.0.1:{port}/api/heard")
         try:
-            ok = hub.connect(start=True, focus=True)
+            ok = hub.connect(focus=True)
         except Exception:
             ok = False
         if not ok:
-            hub.close()
             return None
-        voice = cls(deck, hub)
+        voice = cls(hub)
         voice.refresh()
         threading.Thread(target=voice.watch, daemon=True).start()
         return voice
@@ -935,8 +935,7 @@ def make_handler(deck):
                 return self.reply(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "size"})
             body = self.rfile.read(size)
             if path not in ("/api/utterance", "/api/partial", "/api/heard"):
-                # mic noise reaches /api/utterance (/api/heard from the hub) all the time; real speech counts when
-                # send_all sends it
+                # mic noise reaches /api/utterance all the time; real speech counts when send_all sends it
                 deck.last_input = time.time()
             try:
                 if path in ("/api/utterance", "/api/partial") and (deck.voice or deck.voice_pending):

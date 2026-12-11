@@ -37,10 +37,10 @@ def _call(path, body=None, timeout=2.0):
 
 
 class HubClient:
-    def __init__(self, lid, name, url, log=print):
-        self.id, self.name, self.url, self.log = lid, name, url, log
+    def __init__(self, lid, name, url):
+        self.id, self.name, self.url = lid, name, url
         self.stop = threading.Event()
-        self.connected, self.held = False, False
+        self.held = False
 
     @staticmethod
     def alive():
@@ -49,21 +49,18 @@ class HubClient:
         except Exception:
             return False
 
-    def connect(self, start=True, focus=False, wait=90):
-        """True once registered. Starts the hub when it is not running and start is set; waits up to `wait` s for it."""
+    def connect(self, focus=False):
+        """True once registered. Starts the hub when it is not running; waits up to 90 s for it."""
         if not self.alive():
-            if not start:
-                return False
             os.makedirs(HOME, exist_ok=True)
             with open(os.path.join(HOME, "hub.log"), "a") as out:
                 subprocess.Popen(["bash", SCRIPT, "--no-open"], stdout=out, stderr=subprocess.STDOUT,
                                  stdin=subprocess.DEVNULL, start_new_session=True)
-            self.log("handless: starting the voice hub")
-            if not any(self.alive() or self.stop.wait(1) for _ in range(wait)):
-                self.log("handless: the voice hub did not start (see ~/.handless/hub.log)")
+            print("handless: starting the voice hub", flush=True)
+            if not any(self.alive() or self.stop.wait(1) for _ in range(90)):
+                print("handless: the voice hub did not start (see ~/.handless/hub.log)", flush=True)
                 return False
         self._register(focus)
-        self.connected = True
         threading.Thread(target=self._beat, daemon=True).start()
         return True
 
@@ -95,8 +92,7 @@ class HubClient:
 
     def close(self):
         self.stop.set()
-        if self.connected:
-            try:
-                _call("/api/listeners/remove", {"id": self.id})
-            except Exception:
-                pass
+        try:
+            _call("/api/listeners/remove", {"id": self.id})
+        except Exception:
+            pass

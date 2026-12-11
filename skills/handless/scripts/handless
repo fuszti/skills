@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start the handless hub: bash handless [--hands] [--camera N] [--port 8791] [--no-open] [--no-mic] [--record] [--log-frames]
+# Start the handless hub: bash handless [--hands] [--no-open] [--record] [--log-frames]
 # One voice for every app (native mic, Silero speech detection, local Whisper) and webcam hand control (MediaPipe).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"

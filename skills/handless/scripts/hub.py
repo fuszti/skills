@@ -1,6 +1,6 @@
 """handless: the local hub for hands-free development - one voice for every app, and hand control.
 
-    bash handless [--hands] [--camera N] [--port 8791] [--no-open] [--no-mic] [--record] [--log-frames]
+    bash handless [--hands] [--no-open] [--record] [--log-frames]
 
 Voice: one native mic stream, one Whisper (voice.py). "Computer, <command>" runs a command (commands.py); anything
 else goes to the active listener - an app such as grill-deck or the shorts feed that joined with hubclient.py and
@@ -85,7 +85,7 @@ class Hub:
         words = "|".join(re.escape(w) for w in cfg["wake_words"])
         self.wake = re.compile(rf"^\W*(?:(?:hey|ok|okay)\W+)?(?:{words})\b[\s,.!?:;-]*(?P<rest>.*)$", re.I | re.S)
         self.voice = voice.Voice(cfg, self.on_text, self.log, held=self.held)
-        self.hands = hand.Hands(camera=args.camera, record=args.record, log_frames=args.log_frames)
+        self.hands = hand.Hands(record=args.record, log_frames=args.log_frames)
 
     def log(self, msg):
         print(msg, flush=True)
@@ -104,16 +104,14 @@ class Hub:
             if self.active == lid:
                 self.active = None
 
-    def register(self, lid, name, url, focus, hold=None):
+    def register(self, lid, name, url, focus, hold):
         with self.lock:
             new = lid not in self.listeners_
-            old = self.listeners_.get(lid, {})
             self.listeners_[lid] = {"id": lid, "name": name or lid, "url": url, "seen": time.monotonic(),
-                                    "hold": old.get("hold", False) if hold is None else bool(hold)}
+                                    "hold": bool(hold)}
             if focus or (new and self.active is None):
                 self.active = lid
             self.last_use = time.monotonic()
-            return self.active
 
     def remove(self, lid):
         with self.lock:
@@ -225,7 +223,7 @@ class Hub:
 
     def state(self):
         self.last_use = time.monotonic()
-        return {"voice": self.voice_state(), "hands": self.hands.state(), "commands": commands.HELP}
+        return {"voice": self.voice_state(), "hands": self.hands.state()}
 
     def idle(self):
         with self.lock:
@@ -276,7 +274,7 @@ def make_handler(hub):
                 except (BrokenPipeError, ConnectionResetError):
                     pass
             elif path == "/api/hub":
-                self._json({"hub": "handless", "pid": os.getpid(), "port": self.server.server_address[1]})
+                self._json({"hub": "handless"})
             elif path == "/api/state":
                 self._json(hub.state())
             elif path == "/api/voice":
@@ -294,8 +292,8 @@ def make_handler(hub):
             if p == "/api/listeners":
                 if not body.get("id") or not body.get("url"):
                     return self._json({"error": "id and url are required"}, HTTPStatus.BAD_REQUEST)
-                return self._json({"active": hub.register(body["id"], body.get("name"), body["url"],
-                                                          bool(body.get("focus")), body.get("hold"))})
+                hub.register(body["id"], body.get("name"), body["url"], bool(body.get("focus")), body.get("hold"))
+                return self._json({})
             if p == "/api/listeners/remove":
                 hub.remove(body.get("id"))
             elif p == "/api/listeners/focus":
@@ -353,10 +351,7 @@ def main():
     cfg = load_config()
     ap = argparse.ArgumentParser(description="handless: one voice for every app, and hand control")
     ap.add_argument("--hands", action="store_true", help="start with hand control on (camera on)")
-    ap.add_argument("--camera", type=int, help="OpenCV camera index (default: the built-in camera)")
-    ap.add_argument("--port", type=int, default=cfg["port"])
     ap.add_argument("--no-open", action="store_true")
-    ap.add_argument("--no-mic", action="store_true")
     ap.add_argument("--record", action="store_true", help="record the hand overlay video")
     ap.add_argument("--log-frames", action="store_true", help="log landmarks and gestures per frame")
     args = ap.parse_args()
@@ -364,8 +359,8 @@ def main():
     try:
         known = json.load(open(os.path.join(HOME, "hub.json")))["port"]
     except (OSError, ValueError, KeyError):
-        known = args.port
-    for port in dict.fromkeys((known, args.port)):
+        known = cfg["port"]
+    for port in dict.fromkeys((known, cfg["port"])):
         if running(port):
             url = f"http://localhost:{port}/"
             print(f"handless: already running at {url}", flush=True)
@@ -376,18 +371,16 @@ def main():
                 webbrowser.open(url)
             return
 
-    if args.no_mic:
-        cfg["mic"] = False
     hub = Hub(cfg, args)
     server = None
-    for port in range(args.port, args.port + 10):
+    for port in range(cfg["port"], cfg["port"] + 10):
         try:
             server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(hub))
             break
         except OSError:
             continue
     if server is None:
-        raise SystemExit(f"handless: no free port in {args.port}-{args.port + 9}")
+        raise SystemExit(f"handless: no free port in {cfg['port']}-{cfg['port'] + 9}")
     server.daemon_threads = True
     port = server.server_address[1]
     json.dump({"port": port, "pid": os.getpid()}, open(os.path.join(HOME, "hub.json"), "w"))

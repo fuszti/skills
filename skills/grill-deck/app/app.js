@@ -177,10 +177,12 @@ function renderVoice() {
   else if (hub && last && !last.dropped && S.server.now - last.at < VAD.finalShown) heard.append(`“${last.text}”`);
   else if (hub?.error) heard.append(h('span', { style: 'color:var(--bad)', text: `Voice hub: ${hub.error}` }));
   else if (mic.error && !mic.on) heard.append(h('span', { style: 'color:var(--bad)', text: `Mic not available: ${mic.error}` }));
-  else if (last?.dropped && !last.sent && S.server.now - last.at < 20) {
-    heard.append(h('span', { class: 'muted', text: `“${last.text}” · ignored as ${last.dropped} ` }),
-      h('button', { type: 'button', class: 'linkbtn', text: 'Send anyway', onclick: () => post('/api/keep', { id: last.id }).then(refresh).catch(e => alertLine(`Not sent: ${e.message}`)) }));
-  } else if (hub) heard.append(h('span', { class: 'muted', text: hubHint(hub) }));
+  else {
+    if (last?.dropped && !last.sent && S.server.now - last.at < 20) {
+      heard.append(h('span', { class: 'muted', text: `“${last.text}” · ignored as ${last.dropped} ` }),
+        h('button', { type: 'button', class: 'linkbtn', text: 'Send anyway', onclick: () => post('/api/keep', { id: last.id }).then(refresh).catch(e => alertLine(`Not sent: ${e.message}`)) }));
+    } else if (hub) heard.append(h('span', { class: 'muted', text: hubHint(hub) }));
+  }
   const j = $('#judge');
   const p = S.pending || { state: 'idle' };
   j.replaceChildren();

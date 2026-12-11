@@ -36,8 +36,6 @@ import numpy as np
 import Quartz
 from mediapipe.tasks.python import BaseOptions, vision
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-APP = os.path.join(os.path.dirname(HERE), "app")
 MODEL_URL = (
     "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/"
     "hand_landmarker.task"
@@ -158,7 +156,7 @@ class Mouse:
 GESTURES = ("open", "pinch", "pinch3", "point", "fist")
 NAME = {"open": "OPEN HAND", "pinch": "PINCH", "pinch3": "3-FINGER PINCH", "point": "POINT", "fist": "FIST",
         "other": "OTHER", "none": "NO HAND"}
-DEBOUNCE = {"open": 2, "pinch": 2, "pinch3": 2, "point": 8, "fist": 3, "other": 3}  # point: a held, deliberate one  # frames a gesture must hold to count
+DEBOUNCE = {"open": 2, "pinch": 2, "pinch3": 2, "point": 8, "fist": 3, "other": 3}  # frames a gesture must hold to count; point: a held, deliberate one
 TEACH_FILE = os.path.expanduser("~/.handless/gestures.json")
 # The hand's shape, independent of its size and position: these 3-D distances divided by wrist -> middle knuckle.
 PAIRS = ((4, 8), (4, 12), (4, 16), (4, 20), (8, 5), (12, 9), (16, 13), (20, 17), (8, 0), (12, 0), (16, 0), (20, 0),
@@ -383,7 +381,6 @@ class Controller:
 
     def _step(self, hand, t, W, H):
         S = SETTINGS
-        dt = (t - self.t_prev) if self.t_prev else 1 / 30
         self.t_prev = t
         if hand is None:
             self.f, self.gesture, self.raw, self.cand, self.cand_n = None, "none", "none", None, 0
@@ -439,7 +436,7 @@ class Controller:
             self._move(f, t)
         elif g == "pinch3":
             if not self.latched:
-                self._scroll(f, dt)
+                self._scroll(f)
         elif g in ("point", "fist"):
             self.reanchor = True  # the cursor waits (a right click must land where it was aimed)
         else:
@@ -489,7 +486,7 @@ class Controller:
         else:
             self.arm_t0, self.arm_progress = None, 0.0
 
-    def _scroll(self, f, dt):
+    def _scroll(self, f):
         """Grab the page, like a touchscreen: while the 3-finger pinch holds, the page follows the hand (hand down =
         page down). The grab point trails the hand by a dead zone, so walking bounce smaller than that does nothing."""
         S, m = SETTINGS, self.mouse
@@ -737,11 +734,11 @@ def default_camera(names):
 class Hands:
     """Camera -> hand landmarks -> gestures -> mouse events, on its own thread. The camera is open only while on."""
 
-    def __init__(self, camera=None, record=False, log_frames=False):
+    def __init__(self, record=False, log_frames=False):
         self.mouse = Mouse()
         self.clf = Classifier()
         self.names = camera_names()
-        self.camera = camera if camera is not None else default_camera(self.names)
+        self.camera = default_camera(self.names)
         self.ctl = Controller(self.mouse, self.log, self.clf)
         self.frames = Frames()
         self.teach, self.cam, self.thread = None, None, None
@@ -804,7 +801,6 @@ class Hands:
                 "gesture": c.gesture,
                 "gesture_name": NAME[c.gesture],
                 "action": c.action,
-                "dragging": c.dragging,
                 "taught": self.clf.taught,
                 "teach": None if self.teach is None else {"prompt": self.teach.prompt,
                                                           "progress": round(self.teach.progress, 2)},
@@ -814,7 +810,6 @@ class Hands:
                 "det_ms": round(self.det_ms, 1),
                 "access": self.access,
                 "camera": {"index": self.camera, "names": self.names},
-                "screen": [self.mouse.w, self.mouse.h],
                 "settings": SETTINGS,
                 "recording": self.recording,
                 "run_dir": self.run_dir,
