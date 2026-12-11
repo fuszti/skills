@@ -154,7 +154,6 @@ class Hub:
 
     def on_text(self, text, seconds, held=None):
         """held: whether an app played sound while the words were spoken (None, for typed text: now)."""
-        self.last_use = time.monotonic()
         if held is None:
             held = self.held()
         m = self.wake.match(text)
@@ -222,7 +221,6 @@ class Hub:
             }
 
     def state(self):
-        self.last_use = time.monotonic()
         return {"voice": self.voice_state(), "hands": self.hands.state()}
 
     def idle(self):
@@ -275,7 +273,8 @@ def make_handler(hub):
                     pass
             elif path == "/api/hub":
                 self._json({"hub": "handless"})
-            elif path == "/api/state":
+            elif path == "/api/state":  # an open page polls it: that counts as use, unlike what the mic hears
+                hub.last_use = time.monotonic()
                 self._json(hub.state())
             elif path == "/api/voice":
                 self._json(hub.voice_state())
@@ -372,17 +371,15 @@ def main():
             return
 
     hub = Hub(cfg, args)
-    server = None
-    for port in range(cfg["port"], cfg["port"] + 10):
-        try:
-            server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(hub))
-            break
-        except OSError:
-            continue
-    if server is None:
-        raise SystemExit(f"handless: no free port in {cfg['port']}-{cfg['port'] + 9}")
+    port = cfg["port"]
+    try:  # one port only: two apps starting the hub at once must not end up with two hubs (two Whispers)
+        server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(hub))
+    except OSError:
+        if any(running(port) or time.sleep(1) for _ in range(20)):
+            print(f"handless: already running at http://localhost:{port}/", flush=True)
+            return
+        raise SystemExit(f"handless: port {port} is taken; set another \"port\" in {CONFIG}")
     server.daemon_threads = True
-    port = server.server_address[1]
     json.dump({"port": port, "pid": os.getpid()}, open(os.path.join(HOME, "hub.json"), "w"))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://localhost:{port}/"

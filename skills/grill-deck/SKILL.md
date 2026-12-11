@@ -26,8 +26,8 @@ Finding facts is your job, never the user's. Decisions are the user's: put each 
    ```bash
    bash <grill-deck base directory>/scripts/deck-server ~/.grill-deck/<slug> --title "<subject in a few words>"
    ```
-   It prints `deck: http://localhost:<port>/` and opens the browser. Voice goes through the shared handless hub
-   (`skills/handless`): one mic and one Whisper for all apps. The server starts the hub when it is not running and
+   It prints `deck: http://localhost:<port>/` and opens the browser. On macOS, voice goes through the shared handless
+   hub (`skills/handless`): one mic and one Whisper for all apps. The server starts the hub when it is not running and
    prints `voice: the handless hub`. "Computer, …" runs a hub command instead of answering. `"voice": "page"` in
    `~/.config/grill-deck/config.json` brings back the in-page mic with the server's own Whisper (also the fallback
    when the hub cannot start): its first start downloads the model (~1.6 GB) to the Hugging Face cache;
@@ -286,7 +286,7 @@ optional. The comments below explain the keys; the real file is plain JSON witho
     "themes": { "solarized": { "mode": "dark", "vars": { "--bg": "#002B36", "…": "…" } } },
     "accents": { "lime": { "dark": { "accent": "#A3E635", "on": "#0B0E14" }, "light": { "accent": "#3F6212", "on": "#FFFFFF" } } }
   },
-  "voice": "hub",                 // "page": the page's own mic and Whisper in the server, instead of the handless hub
+  "voice": "hub",                 // default on macOS; "page" (default elsewhere): the page's mic and the server's Whisper
   "whisper_model": "mlx-community/whisper-large-v3-turbo",  // "page" only; the hub reads ~/.config/handless/config.json
   "judge_model": "haiku",
   "voice_languages": ["en"],      // the language packs the noise filter and the judge use (scripts/languages.json)

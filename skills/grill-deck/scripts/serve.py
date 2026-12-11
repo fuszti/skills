@@ -13,10 +13,10 @@ a Haiku judge (`claude -p`, no tools, no context) decides whether the user finis
 and the talk go to the session after a short undo window, with `agent-deck session send --no-wait` (Claude Code
 queues a message that arrives mid-turn).
 
-That is "voice": "page", also the fallback when the hub cannot start. By default ("voice": "hub") the shared handless
-hub (skills/handless) owns the mic, one native stream and one Whisper for every app instead: while this deck is the
-hub's active listener, the hub POSTs each utterance's text to /api/heard, which goes on to the judge. "Computer, ..."
-is a hub command and never comes here. The page's mic button moves the talk to this deck or away.
+That is "voice": "page", also the fallback when the hub cannot start. By default on macOS ("voice": "hub") the shared
+handless hub (skills/handless) owns the mic, one native stream and one Whisper for every app instead: while this deck
+is the hub's active listener, the hub POSTs each utterance's text to /api/heard, which goes on to the judge.
+"Computer, ..." is a hub command and never comes here. The page's mic button moves the talk to this deck or away.
 
 Messages reach the Claude Code session that started the deck: without agent-deck they go to
 <session_dir>/outbox.jsonl, and that session's `deck.py <session_dir> inbox --wait` (in the background) exits with
@@ -46,7 +46,7 @@ APP = os.path.join(SKILL, "app")
 CONFIG = os.environ.get("GRILL_DECK_CONFIG", os.path.expanduser("~/.config/grill-deck/config.json"))
 HANDLESS = os.path.join(os.path.dirname(SKILL), "handless", "scripts")
 DEFAULTS = {
-    "voice": "hub",  # "hub": the shared handless hub hears; "page": the page's mic and Whisper in this server
+    "voice": "hub" if sys.platform == "darwin" else "page",  # "hub": the handless hub hears (macOS); "page": the page
     "whisper_model": "mlx-community/whisper-large-v3-turbo",
     "judge_model": "haiku",
     "send_countdown": 3.0,
