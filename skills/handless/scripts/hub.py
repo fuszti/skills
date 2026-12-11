@@ -103,12 +103,12 @@ class Hub:
             if self.active == lid:
                 self.active = None
 
-    def register(self, lid, name, url, focus):
+    def register(self, lid, name, url, focus, hold=None):
         with self.lock:
             new = lid not in self.listeners_
             old = self.listeners_.get(lid, {})
             self.listeners_[lid] = {"id": lid, "name": name or lid, "url": url, "seen": time.monotonic(),
-                                    "hold": old.get("hold", False)}
+                                    "hold": old.get("hold", False) if hold is None else bool(hold)}
             if focus or (new and self.active is None):
                 self.active = lid
             self.last_use = time.monotonic()
@@ -287,7 +287,7 @@ def make_handler(hub):
                 if not body.get("id") or not body.get("url"):
                     return self._json({"error": "id and url are required"}, HTTPStatus.BAD_REQUEST)
                 return self._json({"active": hub.register(body["id"], body.get("name"), body["url"],
-                                                          bool(body.get("focus")))})
+                                                          bool(body.get("focus")), body.get("hold"))})
             if p == "/api/listeners/remove":
                 hub.remove(body.get("id"))
             elif p == "/api/listeners/focus":

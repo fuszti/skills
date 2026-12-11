@@ -40,7 +40,7 @@ class HubClient:
     def __init__(self, lid, name, url, log=print):
         self.id, self.name, self.url, self.log = lid, name, url, log
         self.stop = threading.Event()
-        self.connected = False
+        self.connected, self.held = False, False
 
     @staticmethod
     def alive():
@@ -68,7 +68,8 @@ class HubClient:
         return True
 
     def _register(self, focus=False):
-        return _call("/api/listeners", {"id": self.id, "name": self.name, "url": self.url, "focus": focus})
+        return _call("/api/listeners", {"id": self.id, "name": self.name, "url": self.url, "focus": focus,
+                                        "hold": self.held})  # a restarted hub gets the hold back with the next beat
 
     def _beat(self):
         while not self.stop.wait(5):
@@ -82,7 +83,8 @@ class HubClient:
         _call("/api/listeners/focus", {"id": self.id, "on": bool(on)})
 
     def hold(self, on):
-        _call("/api/listeners/hold", {"id": self.id, "on": bool(on)})
+        self.held = bool(on)
+        _call("/api/listeners/hold", {"id": self.id, "on": self.held})
 
     def mic(self, on):
         _call("/api/mic", {"on": bool(on)})
