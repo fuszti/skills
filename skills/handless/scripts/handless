@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Start the handless hub: bash handless [--hands] [--camera N] [--port 8791] [--no-open] [--no-mic] [--record] [--log-frames]
+# One voice for every app (native mic, Silero speech detection, local Whisper) and webcam hand control (MediaPipe).
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+source "$here/../../grill-deck/scripts/stt-deps.sh"
+export GLOG_minloglevel=2 TF_CPP_MIN_LOG_LEVEL=2
+exec uv run -q --no-project --python 3.12 "${STT_DEPS[@]}" --with "mediapipe>=1.3,<2" --with opencv-python \
+  --with numpy --with sounddevice --with pysilero-vad --with pyobjc-framework-Quartz \
+  --with pyobjc-framework-AVFoundation python "$here/hub.py" "$@"
