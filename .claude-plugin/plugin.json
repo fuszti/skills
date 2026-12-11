@@ -1,7 +1,7 @@
 {
   "name": "fuszti-skills",
-  "version": "0.5.1",
-  "description": "Narrated explainer video threads (/shorts) about code changes, test runs, runtime behavior, traces or any topic, plus grill-deck: grill a plan in a local web app with voice input, and architecting-texts: settle what a text says and how it is organized and told before it is drafted. Project independent: /setup-fuszti-skills records each repo's workflow.",
+  "version": "0.6.0",
+  "description": "Narrated explainer video threads (/shorts) about code changes, test runs, runtime behavior, traces or any topic, plus grill-deck: grill a plan in a local web app with voice input, architecting-texts: settle what a text says and how it is organized and told before it is drafted, and handless: one shared voice hub with \"Computer, …\" commands and webcam hand control. Project independent: /setup-fuszti-skills records each repo's workflow.",
   "author": { "name": "Fuszti" },
   "repository": "https://github.com/fuszti/skills",
   "license": "MIT"
