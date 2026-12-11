@@ -3,15 +3,18 @@
 Rules first: they need no model and answer in well under a second. Anything they do not recognise goes to Haiku
 (`claude -p`, no tools), which may only pick one of the same actions; an unknown request does nothing.
 
-Actions: switch_tab, open_url, new_tab, close_tab, back, forward, reload, scroll, focus_app, talk_to, hands, mic, help.
+Actions: switch_tab, open_url, new_tab, close_tab, back, forward, reload, scroll, focus_app, screen, talk_to, hands, mic,
+help.
 Browser actions use AppleScript on the frontmost browser (else the first running one of BROWSERS). The first one makes
 macOS ask whether the terminal may control that browser (Privacy & Security -> Automation).
 """
 
+import difflib
 import json
 import os
 import re
 import subprocess
+import urllib.parse
 
 import Quartz
 
@@ -20,8 +23,18 @@ STOP = {"the", "a", "an", "to", "tab", "tabs", "page", "window", "my", "me", "pl
         "switch", "show", "open", "jump", "back", "and"}
 ORDINALS = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6, "seventh": 7, "eighth": 8,
             "last": -1}
+NUMBERS = {"one": 1, "two": 2, "three": 3, "four": 4}
+# A command ending in one of these was cut by a pause ("switch to the" ... "preview tab"): the hub waits for the rest.
+DANGLING = {"the", "a", "an", "to", "my", "on", "of", "for", "in", "into", "at", "with", "and", "or", "switch", "go",
+            "jump", "change", "move", "open", "show", "find", "talk", "speak", "close", "scroll"}
 HELP = ("switch to the <name> tab | tab 3 | open <site or localhost 3000> | new tab | close tab | back | forward | "
-        "reload | scroll up/down | switch to <app> | talk to <app> | hands on/off | stop listening")
+        "reload | scroll up/down | switch to <app> | other screen | screen 2 | talk to <app> | hands on/off | "
+        "stop listening")
+
+
+def unfinished(cmd):
+    w = words(cmd)
+    return bool(w) and w[-1] in DANGLING
 
 
 def osa(script, timeout=8):
@@ -119,15 +132,30 @@ end tell''')
             osa(f'tell application "{self.name}" to tell active tab of front window to {verb[what]}')
 
 
+def hit(w, hay):
+    """1 for the word or a prefix of one, 0.8 for a near miss (Whisper heard "Simpon" for SymphonIQ), else 0."""
+    if w in hay or (len(w) >= 3 and any(h.startswith(w) for h in hay)):
+        return 1.0
+    if len(w) >= 5 and any(difflib.SequenceMatcher(None, w, h[:n]).ratio() >= 0.75
+                           for h in hay for n in (len(w), len(w) + 1, len(w) + 2)):
+        return 0.8
+    return 0.0
+
+
 def match_tab(query, tabs):
-    """The tab whose title or address shares the most words with the query; None below half of them."""
+    """The tab whose title and site best match the query's words (a word only in the rest of the address counts
+    half); None below half. A tie goes to the tab whose title the query covers most ("SymphonIQ" over a long PR title
+    that mentions it)."""
     q = [w for w in words(query) if w not in STOP]
     if not q:
         return None
     best, score = None, 0.0
     for tab in tabs:
-        hay = set(words(tab["title"] + " " + tab["url"]))
-        s = sum(1 for w in q if w in hay or any(h.startswith(w) for h in hay if len(w) >= 3)) / len(q)
+        title = set(words(tab["title"]))
+        url = urllib.parse.urlsplit(tab["url"])
+        site, rest = title | set(words(url.netloc)), set(words(url.path + " " + url.query))
+        s = sum(max(hit(w, site), hit(w, rest) / 2) for w in q) / len(q)
+        s += 0.1 * sum(1 for h in title if any(hit(w, {h}) for w in q)) / max(len(title), 1)
         if s > score:
             best, score = tab, s
     return best if score >= 0.5 else None
@@ -169,6 +197,7 @@ HAIKU_SYSTEM = """You turn one spoken command into one action for a Mac. Reply w
 {"action": "new_tab"} | {"action": "close_tab"} | {"action": "back"} | {"action": "forward"} | {"action": "reload"} |
 {"action": "scroll", "direction": "up"|"down"} | {"action": "focus_app", "app": "<one of the running apps>"} |
 {"action": "talk_to", "listener": "<one of the listener ids>"} | {"action": "hands", "on": true|false} |
+{"action": "screen", "n": <display number, 1 = main> | null for the next one} |
 {"action": "none", "why": "..."}
 Pick switch_tab only for a tab in the list, focus_app only for an app in the list. When unsure, answer none."""
 
@@ -205,6 +234,14 @@ class Commands:
                 hub.focus_by_name(lid)
                 return True, f"talking to {lid}"
             return False, f"no app called {m.group(1)!r} is listening"
+        screen = r"(?:screen|monitor|display)s?"
+        m = re.fullmatch(rf"(?:(?:switch|go|move|jump|change) (?:to )?)?(?:the )?"
+                         rf"(?:(other|next|main) {screen}|{screen}(?: (\d|one|two|three|four))?)", low)
+        if m:  # "other screen" / "switch screens": the next one; "main screen": 1; "screen 2"
+            which, num = m.groups()
+            n = 1 if which == "main" else (int(NUMBERS.get(num, num)) if num else None)
+            i, count = hub.hands.ctl.screen(n)
+            return True, f"screen {i + 1} of {count}"
         m = re.fullmatch(r"scroll (up|down)(?: (?:a lot|more))?", low)
         if m:
             scroll(m.group(1), 2.0 if low.endswith(("a lot", "more")) else 1.0)
@@ -302,4 +339,7 @@ class Commands:
         elif act == "hands" and isinstance(a.get("on"), bool):
             self.hub.set_hands(a["on"])
             return True, f"hands {'on' if a['on'] else 'off'} (Haiku)"
+        elif act == "screen" and (a.get("n") is None or isinstance(a.get("n"), int)):
+            i, count = self.hub.hands.ctl.screen(a.get("n"))
+            return True, f"screen {i + 1} of {count} (Haiku)"
         return False, "not understood" + (f": {a.get('why')}" if a.get("why") else "")

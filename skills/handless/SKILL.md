@@ -44,9 +44,11 @@ setting with `open "x-apple.systempreferences:com.apple.preference.security?Priv
 | "Computer, tab 3" / "open github.com" / "open localhost 3000" | tab by number, a URL |
 | "Computer, new tab / close tab / back / forward / reload / scroll down" | the frontmost browser, or the page |
 | "Computer, switch to Slack" / "open Obsidian" | an app, running or installed |
+| "Computer, other screen" / "screen 2" / "main screen" | the cursor, and the hand, move to that display |
 | "Computer, talk to grill-deck" | that listener gets the talk from now on |
 | "Computer, hands on / hands off / stop listening" | hand control, the mic |
 | "Computer." … "close tab" | a bare wake word: the next utterance (within 6 s) is the command |
+| "Computer, switch to the" … "preview tab" | a command cut by a pause (it ends in "the", "to", "open" …): the next utterance finishes it |
 | anything else | talk, to the active listener |
 
 Rules match first and answer in under a second; other phrasings go to Haiku (`claude -p`), which can only pick one of
@@ -61,7 +63,8 @@ To add a command, add a rule to `scripts/commands.py` (and the action to its Hai
 
 Switch on with `--hands`, the page or "Computer, hands on". Nothing reaches the Mac until the user switches
 **Control** on and holds an open hand still for 1 s (armed). The hand leaving the view, or a touch of the trackpad,
-disarms it.
+disarms it. The hand drives one display: the one under the cursor when it arms; "Computer, other screen" moves it to the
+next one (one box over all screens would make each too small in the camera image).
 
 | Gesture | Does |
 |---|---|

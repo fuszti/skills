@@ -111,9 +111,33 @@ class OneEuro:
 
 
 class Mouse:
+    """The hand drives one display at a time (the bounds below): the one under the cursor when the hand arms, or the one
+    "Computer, other screen" picks. One box over all of them would make each screen small in the camera image."""
+
     def __init__(self):
-        b = Quartz.CGDisplayBounds(Quartz.CGMainDisplayID())
-        self.ox, self.oy, self.w, self.h = b.origin.x, b.origin.y, b.size.width, b.size.height
+        self.use(*self.pos())
+
+    @staticmethod
+    def displays():
+        """(x, y, w, h) of every active display, the main one first."""
+        _, ids, n = Quartz.CGGetActiveDisplayList(16, None, None)
+        main = Quartz.CGMainDisplayID()
+        rects = []
+        for d in sorted(ids[:n], key=lambda d: d != main):
+            b = Quartz.CGDisplayBounds(d)
+            rects.append((b.origin.x, b.origin.y, b.size.width, b.size.height))
+        return rects
+
+    def use(self, x, y):
+        """Drive the display that holds (x, y), else the nearest one. Returns its index in displays()."""
+        rects = self.displays()
+
+        def gap(r):
+            return math.hypot(max(r[0] - x, 0, x - (r[0] + r[2])), max(r[1] - y, 0, y - (r[1] + r[3])))
+
+        i = min(range(len(rects)), key=lambda i: gap(rects[i]))
+        self.ox, self.oy, self.w, self.h = rects[i]
+        return i
 
     @staticmethod
     def access():
@@ -339,6 +363,7 @@ class Controller:
             return
         self.armed = True
         self.cursor = self.mouse.pos()
+        self.mouse.use(*self.cursor)
         self.posted.clear()
         self.posted.append(self.cursor)
         self.reanchor, self.latched = True, False
@@ -350,6 +375,24 @@ class Controller:
             self.dragging = False
         self.armed, self.frozen, self.scroll_ref, self.arm_t0 = False, None, None, None
         self.event("disarm", why=why)
+
+    def screen(self, n=None):
+        """Move the cursor, and the hand with it, to display n (1 = main) or the next one. Returns (index, count)."""
+        with self.lock:
+            m, rects = self.mouse, Mouse.displays()
+            cur = m.use(*m.pos())
+            i = (cur + 1) % len(rects) if n is None else n - 1
+            if not 0 <= i < len(rects):
+                raise ValueError(f"there are {len(rects)} screens")
+            x, y, w, h = rects[i]
+            m.use(x + w / 2, y + h / 2)
+            if self.armed:
+                self.put(x + w / 2, y + h / 2)  # put records it, so the trackpad check does not disarm
+                self.reanchor = True
+            else:
+                m.move(x + w / 2, y + h / 2)
+            self.event("screen", n=i + 1)
+            return i, len(rects)
 
     def put(self, x, y):
         x, y = self.mouse.clamp(x, y)

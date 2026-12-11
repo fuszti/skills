@@ -48,7 +48,7 @@ DEFAULTS = {
     "hangover_s": 0.7,  # silence that ends an utterance
     "min_speech_s": 0.35,
     "max_speech_s": 30,
-    "command_window_s": 6,  # after a bare "Computer", the next utterance is the command
+    "command_window_s": 6,  # after a bare "Computer" or an unfinished command, the next utterance is (the rest of) it
     "sounds": True,  # a short system sound when a command ran or failed
     "stop_idle_minutes": 30,
     "listener_timeout_s": 20,  # a listener that stopped sending heartbeats is dropped
@@ -78,6 +78,7 @@ class Hub:
         self.active = None
         self.heard = collections.deque(maxlen=40)
         self.command_until = 0.0
+        self.command_head = ""  # an unfinished command ("switch to the") waiting for the next utterance
         self.last_use = time.monotonic()
         os.makedirs(HOME, exist_ok=True)
         self.voice_log = open(os.path.join(HOME, "voice.jsonl"), "a", buffering=1)
@@ -159,12 +160,13 @@ class Hub:
         m = self.wake.match(text)
         now = time.monotonic()
         if m or now < self.command_until:
-            cmd = (m.group("rest") if m else text).strip(" ,.!?")
-            if not cmd:
+            cmd = (m.group("rest") if m else f"{self.command_head} {text}").strip(" ,.!?")
+            if not cmd or commands.unfinished(cmd):  # a pause mid-sentence splits it: wait for the rest
+                self.command_head = cmd
                 self.command_until = now + self.cfg["command_window_s"]
                 sound("Pop", self.cfg["sounds"])
-                return self._heard(text, seconds, "waiting for the command")
-            self.command_until = 0.0
+                return self._heard(text, seconds, "waiting for the rest of the command" if cmd else "waiting for the command")
+            self.command_until, self.command_head = 0.0, ""
             threading.Thread(target=self._command, args=(text, cmd, seconds, held), daemon=True).start()
             return
         if held:
