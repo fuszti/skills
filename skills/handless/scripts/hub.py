@@ -5,7 +5,8 @@
 Voice: one native mic stream, one Whisper (voice.py). "Computer, <command>" runs a command (commands.py); anything
 else goes to the active listener - an app such as grill-deck or the shorts feed that joined with hubclient.py and
 gets each utterance as POST {"text", "seconds"}. A listener that plays audio sets a hold: while it is on, talk is
-dropped (the Mac's own sound reaches the mic) and only rule-based commands run.
+dropped (the Mac's own sound reaches the mic) and only rule-based commands run. The hold counts for words spoken
+while it was on, whenever Whisper finishes them, so a listener can drop its hold the moment its sound stops.
 
 Hands (hand.py): off until --hands, the page or "Computer, hands on". The camera is open only while hands are on.
 
@@ -83,7 +84,7 @@ class Hub:
         self.commands = commands.Commands(self)
         words = "|".join(re.escape(w) for w in cfg["wake_words"])
         self.wake = re.compile(rf"^\W*(?:(?:hey|ok|okay)\W+)?(?:{words})\b[\s,.!?:;-]*(?P<rest>.*)$", re.I | re.S)
-        self.voice = voice.Voice(cfg, self.on_text, self.log)
+        self.voice = voice.Voice(cfg, self.on_text, self.log, held=self.held)
         self.hands = hand.Hands(camera=args.camera, record=args.record, log_frames=args.log_frames)
 
     def log(self, msg):
@@ -138,6 +139,11 @@ class Hub:
             if lid in self.listeners_:
                 self.listeners_[lid]["hold"] = bool(on)
 
+    def held(self):
+        """An app is playing sound now (checked per audio chunk, so it counts when the words were spoken)."""
+        with self.lock:
+            return any(v["hold"] for v in self.listeners_.values())
+
     def set_hands(self, on):
         if on:
             if not hand.Mouse.access():
@@ -148,8 +154,11 @@ class Hub:
 
     # ---- the router
 
-    def on_text(self, text, seconds):
+    def on_text(self, text, seconds, held=None):
+        """held: whether an app played sound while the words were spoken (None, for typed text: now)."""
         self.last_use = time.monotonic()
+        if held is None:
+            held = self.held()
         m = self.wake.match(text)
         now = time.monotonic()
         if m or now < self.command_until:
@@ -159,13 +168,12 @@ class Hub:
                 sound("Pop", self.cfg["sounds"])
                 return self._heard(text, seconds, "waiting for the command")
             self.command_until = 0.0
-            held = any(v["hold"] for v in self.listeners())
             threading.Thread(target=self._command, args=(text, cmd, seconds, held), daemon=True).start()
             return
+        if held:
+            return self._heard(text, seconds, "dropped: an app was playing sound")
         with self.lock:
             self._expire()
-            if any(v["hold"] for v in self.listeners_.values()):
-                return self._heard(text, seconds, "dropped: an app is playing sound")
             target = self.listeners_.get(self.active)
         if not target:
             return self._heard(text, seconds, "no app is listening")

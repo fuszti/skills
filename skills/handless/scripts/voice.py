@@ -1,7 +1,10 @@
 """The hub's ears: one native mic stream, Silero speech detection, one Whisper model.
 
-    v = Voice(cfg, on_text=lambda text, seconds: ..., log=print)
+    v = Voice(cfg, on_text=lambda text, seconds, held: ..., log=print, held=lambda: False)
     v.start(); v.set_on(False)  # closes the mic stream, so macOS's mic indicator goes off
+
+`held` is asked on every chunk of an utterance: if it was true at any moment while the words were spoken, the
+utterance arrives with held=True (an app was playing sound then), however late Whisper finishes.
 
 Speech is cut into utterances (speech starts after 2 chunks of 32 ms above the threshold, keeps 0.3 s before it and ends
 after `hangover_s` of silence), then transcribed one at a time on a worker thread, so capture never waits for Whisper.
@@ -27,8 +30,8 @@ RATE, CHUNK = 16000, 512  # Silero takes 512 samples at 16 kHz
 
 
 class Voice:
-    def __init__(self, cfg, on_text, log):
-        self.cfg, self.on_text, self.log = cfg, on_text, log
+    def __init__(self, cfg, on_text, log, held=lambda: False):
+        self.cfg, self.on_text, self.log, self.held = cfg, on_text, log, held
         self.on = cfg["mic"]
         self.speaking, self.level, self.ready, self.error = False, 0.0, False, ""
         self.busy = False  # Whisper is transcribing
@@ -76,7 +79,7 @@ class Voice:
         vad = SileroVoiceActivityDetector()
         c = self.cfg
         pre = collections.deque(maxlen=max(1, int(0.3 * RATE / CHUNK)))
-        cur, run, quiet = None, 0, 0
+        cur, run, quiet, held = None, 0, 0, False
         hang = int(c["hangover_s"] * RATE / CHUNK)
         while not self.stop.is_set():
             try:
@@ -92,9 +95,10 @@ class Voice:
                 run = run + 1 if speech else 0
                 pre.append(x)
                 if run >= 2:
-                    cur, quiet, self.speaking = list(pre), 0, True
+                    cur, quiet, self.speaking, held = list(pre), 0, True, self.held()
                 continue
             cur.append(x)
+            held = held or self.held()
             quiet = 0 if speech else quiet + 1
             seconds = len(cur) * CHUNK / RATE
             if quiet >= hang or seconds >= c["max_speech_s"]:
@@ -103,7 +107,7 @@ class Voice:
                 pre.clear()
                 vad.reset()
                 if len(audio) / RATE >= c["min_speech_s"]:
-                    self.jobs.put(audio)
+                    self.jobs.put((audio, held))
 
     # ---- utterances -> text
 
@@ -118,9 +122,10 @@ class Voice:
             self.log(self.error)
             return
         while not self.stop.is_set():
-            audio = self.jobs.get()
-            if audio is None:
+            job = self.jobs.get()
+            if job is None:
                 return
+            audio, held = job
             self.busy = True
             try:
                 out = stt.transcribe(audio.astype(np.float32), model, condition_on_previous_text=False)
@@ -128,7 +133,7 @@ class Voice:
                         if not (s.get("no_speech_prob", 0) > 0.6 and s.get("avg_logprob", 0) < -1)]
                 text = " ".join(s["text"].strip() for s in segs).strip()
                 if text:
-                    self.on_text(text, len(audio) / RATE)
+                    self.on_text(text, len(audio) / RATE, held)
             except Exception as exc:
                 self.log(f"transcription failed: {exc}")
             finally:
