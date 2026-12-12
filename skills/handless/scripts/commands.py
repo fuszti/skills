@@ -25,7 +25,7 @@ ORDINALS = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth
             "last": -1}
 NUMBERS = {"one": 1, "two": 2, "three": 3, "four": 4}
 # A command ending in one of these was cut by a pause ("switch to the" ... "preview tab"): the hub waits for the rest.
-DANGLING = {"the", "a", "an", "to", "my", "on", "of", "for", "in", "into", "at", "with", "and", "or", "switch", "go",
+DANGLING = {"the", "a", "an", "to", "my", "of", "for", "in", "into", "at", "with", "and", "or", "switch", "go",
             "jump", "change", "move", "open", "show", "find", "talk", "speak", "close", "scroll"}
 HELP = ("switch to the <name> tab | tab 3 | open <site or localhost 3000> | new tab | close tab | back | forward | "
         "reload | scroll up/down | switch to <app> | other screen | screen 2 | talk to <app> | hands on/off | "
@@ -133,7 +133,7 @@ end tell''')
 
 
 def hit(w, hay):
-    """1 for the word or a prefix of one, 0.8 for a near miss (Whisper heard "Simpon" for SymphonIQ), else 0."""
+    """1 for the word or a prefix of one, 0.8 for a near miss (a name Whisper misspelt), else 0."""
     if w in hay or (len(w) >= 3 and any(h.startswith(w) for h in hay)):
         return 1.0
     if len(w) >= 5 and any(difflib.SequenceMatcher(None, w, h[:n]).ratio() >= 0.75
@@ -144,8 +144,8 @@ def hit(w, hay):
 
 def match_tab(query, tabs):
     """The tab whose title and site best match the query's words (a word only in the rest of the address counts
-    half); None below half. A tie goes to the tab whose title the query covers most ("SymphonIQ" over a long PR title
-    that mentions it)."""
+    half); None below half. A tie goes to the tab whose title the query covers most (a tab titled just "Acme" over a
+    long PR title that mentions Acme)."""
     q = [w for w in words(query) if w not in STOP]
     if not q:
         return None

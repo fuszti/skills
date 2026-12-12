@@ -138,7 +138,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', 
 const post = (path, body) => fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body || {})}).then(r => r.json()).then(render);
 const TUNE = [
   ['hand', 'Hand', ['right', 'left', 'any']],
-  ['mapping', 'Mapping', ['relative', 'absolute']],
+  ['mapping', 'Mapping', ['absolute', 'relative']],
   ['box_cx', 'Box centre x', 0.2, 0.8, 0.01],
   ['box_cy', 'Box centre y', 0.2, 0.8, 0.01],
   ['box_w', 'Box width', 0.2, 0.9, 0.01],

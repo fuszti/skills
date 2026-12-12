@@ -52,7 +52,7 @@ PALM = [0, 5, 9, 13, 17]
 # Live-tunable from the page (POST /api/settings). Distances on the hand are in hand sizes (wrist to middle knuckle).
 SETTINGS = {
     "hand": "right",  # right | left | any
-    "mapping": "relative",  # relative: a trackpad (fist = lift); absolute: a box of the camera image is the screen
+    "mapping": "relative",  # absolute: a box of the camera image is the screen; relative: a trackpad
     "box_cx": 0.62,  # absolute: centre of the box (fraction of the image)
     "box_cy": 0.45,
     "box_w": 0.5,  # absolute: box width (fraction of the image width); height follows the screen's shape
@@ -820,7 +820,8 @@ class Hands:
         self.stop_ev.clear()
         self.cam = Camera(self.camera)
         self.cam.start()
-        self.on, self.hand_t = True, time.monotonic()
+        self.hand_t = time.monotonic()
+        self.on = True
         self.thread = threading.Thread(target=self.loop, daemon=True)
         self.thread.start()
         self.ctl.event("hands on", camera=self.camera)

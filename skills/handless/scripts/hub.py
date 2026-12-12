@@ -48,7 +48,7 @@ DEFAULTS = {
     "hangover_s": 0.7,  # silence that ends an utterance
     "min_speech_s": 0.35,
     "max_speech_s": 30,
-    "command_window_s": 6,  # after a bare "Computer" or an unfinished command, the next utterance is (the rest of) it
+    "command_window_s": 6,  # after a bare "Computer", the next utterance is the command
     "sounds": True,  # a short system sound when a command ran or failed
     "stop_idle_minutes": 30,
     "hands_off_minutes": 10,  # the camera turns off after this long without a hand in view
@@ -167,7 +167,8 @@ class Hub:
                 self.command_until = now + self.cfg["command_window_s"]
                 sound("Pop", self.cfg["sounds"])
                 return self._heard(text, seconds, "waiting for the rest of the command" if cmd else "waiting for the command")
-            self.command_until, self.command_head = 0.0, ""
+            self.command_until = 0.0
+            self.command_head = ""
             threading.Thread(target=self._command, args=(text, cmd, seconds, held), daemon=True).start()
             return
         if held:

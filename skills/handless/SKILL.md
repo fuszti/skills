@@ -64,8 +64,7 @@ To add a command, add a rule to `scripts/commands.py` (and the action to its Hai
 Switch on with `--hands`, the page or "Computer, hands on". Nothing reaches the Mac until the user switches
 **Control** on and holds an open hand still for 1 s (armed). The hand leaving the view, or a touch of the trackpad,
 disarms it. The hand drives one display: the one under the cursor when it arms; "Computer, other screen" moves it to the
-next one (one box over all screens would make each too small in the camera image). The camera turns off after
-`hands_off_minutes` (10) without a hand in view.
+next one. The camera turns off after `hands_off_minutes` (10) without a hand in view.
 
 The hand works like a trackpad with pointer acceleration (Mapping: relative): a slow hand moves the cursor finely, a
 quick sweep moves it far, and a fist lifts the hand (fist, move back, open). Mapping: absolute makes a box of the camera
@@ -77,7 +76,7 @@ image the screen instead; it is too sensitive for small targets.
 | 👌 pinch (thumb + index) | left click; twice is a double click; pinch and move half a hand to drag |
 | 🤌 3-finger pinch (thumb + index + middle) | grabs the page and moves it, like a touchscreen |
 | ☝️ point (index out, the others curled) | right click (not within 1 s after a scroll: a relaxing hand looks like a point) |
-| ✊ fist | rest: the cursor stays while the hand moves |
+| ✊ fist | rest: nothing happens |
 
 The built-in rules work for most hands. When two gestures get mixed up, the user presses **Teach gestures** on the
 page and shows each for 3 s; from then on gestures are recognised from those examples (`~/.handless/gestures.json`).
