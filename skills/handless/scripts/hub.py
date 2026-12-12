@@ -51,6 +51,7 @@ DEFAULTS = {
     "command_window_s": 6,  # after a bare "Computer" or an unfinished command, the next utterance is (the rest of) it
     "sounds": True,  # a short system sound when a command ran or failed
     "stop_idle_minutes": 30,
+    "hands_off_minutes": 10,  # the camera turns off after this long without a hand in view
     "listener_timeout_s": 20,  # a listener that stopped sending heartbeats is dropped
 }
 
@@ -400,6 +401,9 @@ def main():
     signal.signal(signal.SIGTERM, lambda *a: stop.set())
     try:
         while not stop.wait(15):
+            if hub.hands.on and time.monotonic() - hub.hands.hand_t > cfg["hands_off_minutes"] * 60:
+                print("handless: no hand in view, camera off", flush=True)
+                hub.set_hands(False)
             if hub.idle():
                 print("handless: idle, stopping", flush=True)
                 break

@@ -52,12 +52,12 @@ PALM = [0, 5, 9, 13, 17]
 # Live-tunable from the page (POST /api/settings). Distances on the hand are in hand sizes (wrist to middle knuckle).
 SETTINGS = {
     "hand": "right",  # right | left | any
-    "mapping": "absolute",  # absolute: a box of the camera image is the screen; relative: a trackpad (fist = lift)
+    "mapping": "relative",  # relative: a trackpad (fist = lift); absolute: a box of the camera image is the screen
     "box_cx": 0.62,  # absolute: centre of the box (fraction of the image)
     "box_cy": 0.45,
     "box_w": 0.5,  # absolute: box width (fraction of the image width); height follows the screen's shape
-    "rel_slow": 0.6,  # relative: cursor points per image px while the hand moves slowly (fine, precise)
-    "rel_fast": 5.0,  # relative: ... while it moves fast (a quick sweep crosses the screen)
+    "rel_slow": 36.0,  # relative: cursor points per hand size of movement while the hand moves slowly (precise)
+    "rel_fast": 300.0,  # relative: ... while it moves fast (a quick sweep crosses the screen)
     "rel_slow_v": 0.3,  # relative: at or below this hand speed (hand sizes per second) the slow gain applies
     "rel_fast_v": 2.5,  # relative: at or above this one the fast gain
     "rel_floor": 0.05,  # relative: a hand slower than this is jitter, the cursor stays
@@ -68,7 +68,7 @@ SETTINGS = {
     "pinch3_on": 0.22,  # before teaching: ... and thumb tip to middle tip below this = a 3-finger pinch
     "reach_min": 1.0,  # before teaching: a pinch needs the index tip this far from the wrist (else it is a fist)
     "reject_x": 4.0,  # after teaching: a shape this many times farther than usual from every example = "other"
-    "drag_move": 0.04,  # a pinch becomes a drag once the hand moves this far (fraction of the image height)
+    "drag_move": 0.5,  # a pinch becomes a drag once the hand moves this far (a pinch itself shifts it 0.1-0.35)
     "scroll_dead": 0.02,  # the page ignores hand moves smaller than this (fraction of the image height)
     "scroll_gain": 1.0,  # 1 = the page moves as far as the cursor would for the same hand move
     "scroll_invert": False,
@@ -476,7 +476,7 @@ class Controller:
             if self.latched:
                 return
             if not self.dragging:
-                if self.frozen and dist(f["palm_px"], self.pinch_palm) / H >= S["drag_move"]:
+                if self.frozen and dist(f["palm_px"], self.pinch_palm) / f["size"] >= S["drag_move"]:
                     self.mouse.down(*self.frozen)
                     self.dragging, self.reanchor = True, True
                     self.event("drag", x=round(self.frozen[0]), y=round(self.frozen[1]))
@@ -593,7 +593,7 @@ class Controller:
             if v < S["rel_floor"]:
                 return
             a = min(max((v - S["rel_slow_v"]) / (S["rel_fast_v"] - S["rel_slow_v"]), 0.0), 1.0)
-            k = S["rel_slow"] + (S["rel_fast"] - S["rel_slow"]) * a * a * (3 - 2 * a)  # points per image px
+            k = (S["rel_slow"] + (S["rel_fast"] - S["rel_slow"]) * a * a * (3 - 2 * a)) / r["size"]  # points per px
             r["pos"] = m.clamp(r["pos"][0] + dx * k, r["pos"][1] + dy * k)  # at an edge nothing piles up
             self.put(*r["pos"])  # no sticky zone: on a summed target it would be backlash
             return
@@ -820,7 +820,7 @@ class Hands:
         self.stop_ev.clear()
         self.cam = Camera(self.camera)
         self.cam.start()
-        self.on = True
+        self.on, self.hand_t = True, time.monotonic()
         self.thread = threading.Thread(target=self.loop, daemon=True)
         self.thread.start()
         self.ctl.event("hands on", camera=self.camera)
@@ -900,6 +900,8 @@ class Hands:
                         self._finish_teach()
                 self.ctl.step(hands[sel] if sel is not None else None, t, W, H)
                 self.hands_seen = [f"{h['label']} {h['score']:.2f}" for h in hands]
+                if hands:
+                    self.hand_t = t
                 n += 1
                 if self.log_frames and (hands or n % 15 == 0):
                     self.log(frame_record(t, W, H, sel, hands, self.ctl))

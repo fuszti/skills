@@ -64,15 +64,20 @@ To add a command, add a rule to `scripts/commands.py` (and the action to its Hai
 Switch on with `--hands`, the page or "Computer, hands on". Nothing reaches the Mac until the user switches
 **Control** on and holds an open hand still for 1 s (armed). The hand leaving the view, or a touch of the trackpad,
 disarms it. The hand drives one display: the one under the cursor when it arms; "Computer, other screen" moves it to the
-next one (one box over all screens would make each too small in the camera image).
+next one (one box over all screens would make each too small in the camera image). The camera turns off after
+`hands_off_minutes` (10) without a hand in view.
+
+The hand works like a trackpad with pointer acceleration (Mapping: relative): a slow hand moves the cursor finely, a
+quick sweep moves it far, and a fist lifts the hand (fist, move back, open). Mapping: absolute makes a box of the camera
+image the screen instead; it is too sensitive for small targets.
 
 | Gesture | Does |
 |---|---|
 | 🖐️ open hand | moves the cursor |
-| 👌 pinch (thumb + index) | left click; twice is a double click; pinch and move to drag |
+| 👌 pinch (thumb + index) | left click; twice is a double click; pinch and move half a hand to drag |
 | 🤌 3-finger pinch (thumb + index + middle) | grabs the page and moves it, like a touchscreen |
 | ☝️ point (index out, the others curled) | right click (not within 1 s after a scroll: a relaxing hand looks like a point) |
-| ✊ fist | rest: nothing happens |
+| ✊ fist | rest: the cursor stays while the hand moves |
 
 The built-in rules work for most hands. When two gestures get mixed up, the user presses **Teach gestures** on the
 page and shows each for 3 s; from then on gestures are recognised from those examples (`~/.handless/gestures.json`).
@@ -80,7 +85,8 @@ page and shows each for 3 s; from then on gestures are recognised from those exa
 ## Settings and logs
 
 - `~/.config/handless/config.json`: `wake_words`, `mic`, `whisper_model`, `command_model`, `vad_threshold`,
-  `hangover_s`, `sounds`, `stop_idle_minutes` (defaults in `scripts/hub.py`). The hand tuning lives on the page.
+  `hangover_s`, `sounds`, `stop_idle_minutes`, `hands_off_minutes` (defaults in `scripts/hub.py`). The hand tuning
+  lives on the page.
 - `~/.handless/voice.jsonl`: every utterance and where it went. Read it when a command or a wake word was missed.
 - `~/.handless/runs/<time>/`: hand events per session; with `--log-frames` also landmarks and gestures per frame,
   with `--record` the camera view with the overlay. Read them when the user says a gesture misfired.
