@@ -13,8 +13,8 @@ branches into the decisions that hang off it. The user answers in a local web ap
 - **middle:** one visual per question, drawn by background agents.
 - **left:** the settled decisions, the running processes (research, probes, visuals) and this session's replies with
   a message box.
-- **top:** the mic (always on), the live transcript, and the Haiku judge that sends a finished thought after a 3 s undo
-  window.
+- **top:** the mic (on: what the user says comes to this deck), the live transcript, and the Haiku judge that sends a
+  finished thought after a 3 s undo window.
 
 Finding facts is your job, never the user's. Decisions are the user's: put each on a card and wait.
 
@@ -26,10 +26,14 @@ Finding facts is your job, never the user's. Decisions are the user's: put each 
    ```bash
    bash <grill-deck base directory>/scripts/deck-server ~/.grill-deck/<slug> --title "<subject in a few words>"
    ```
-   It prints `deck: http://localhost:<port>/` and opens the browser. The first start downloads the Whisper model
-   (~1.6 GB) to the Hugging Face cache; `whisper ready: <backend>` follows. The backend is mlx-whisper on Apple
-   Silicon and faster-whisper elsewhere: on a CUDA GPU when NVIDIA's libraries load (the wrapper adds their wheels
-   on Linux when `nvidia-smi` sees a GPU), else on the CPU. `WHISPER_DEVICE=cpu` forces the CPU.
+   It prints `deck: http://localhost:<port>/` and opens the browser. On macOS, voice goes through the shared handless
+   hub (`skills/handless`): one mic and one Whisper for all apps. The server starts the hub when it is not running and
+   prints `voice: the handless hub`. "Computer, …" runs a hub command instead of answering. `"voice": "page"` in
+   `~/.config/grill-deck/config.json` brings back the in-page mic with the server's own Whisper (also the fallback
+   when the hub cannot start): its first start downloads the model (~1.6 GB) to the Hugging Face cache;
+   `whisper ready: <backend>` follows. The backend is mlx-whisper on Apple Silicon and faster-whisper elsewhere: on a
+   CUDA GPU when NVIDIA's libraries load (the wrapper adds their wheels on Linux when `nvidia-smi` sees a GPU), else
+   on the CPU. `WHISPER_DEVICE=cpu` forces the CPU.
 3. Listen for the user's input in this session: start `$D inbox --wait` in the background (Bash
    `run_in_background`). It exits with the user's message, and that exit wakes you. Act on it, then start it again
    at once. While it waits, the page shows "waiting for you"; without it, "no session", and the input waits in
@@ -236,8 +240,9 @@ When the frontier is empty:
 4. `$D clean-probes` deletes dependency folders under `probes/` and lists the probe worktrees to remove.
 5. Summarize the shared understanding in chat (settled decisions grouped by topic) and ask the user to confirm. Do
    not act on the plan until they confirm.
-6. When the user confirms, run `$D stop`. The server holds the Whisper model (2–4 GB) until it stops. The tree
-   stays in `state.json`, and `deck-server` with the same folder opens it again.
+6. When the user confirms, run `$D stop`. Until it stops, the server keeps the handless hub and its Whisper (2–4 GB)
+   alive, or holds its own with `"voice": "page"`. The tree stays in `state.json`, and `deck-server` with the same
+   folder opens it again.
 
 ## After the merge
 
@@ -281,7 +286,8 @@ optional. The comments below explain the keys; the real file is plain JSON witho
     "themes": { "solarized": { "mode": "dark", "vars": { "--bg": "#002B36", "…": "…" } } },
     "accents": { "lime": { "dark": { "accent": "#A3E635", "on": "#0B0E14" }, "light": { "accent": "#3F6212", "on": "#FFFFFF" } } }
   },
-  "whisper_model": "mlx-community/whisper-large-v3-turbo",
+  "voice": "hub",                 // default on macOS; "page" (default elsewhere): the page's mic and the server's Whisper
+  "whisper_model": "mlx-community/whisper-large-v3-turbo",  // "page" only; the hub reads ~/.config/handless/config.json
   "judge_model": "haiku",
   "voice_languages": ["en"],      // the language packs the noise filter and the judge use (scripts/languages.json)
   "languages": { "de": { "name": "German", "short_answers": ["ja", "nein"], "connectives": ["und", "aber"] } },

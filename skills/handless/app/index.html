@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>handless</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#0f1115;--panel:#171a21;--panel-2:#1f232c;--line:#2a2f3a;--text:#e8eaf0;--muted:#8b93a7;--accent:#7c9cff;
+  --ok:#4ade80;--ok-soft:rgba(74,222,128,.14);--warn:#fbbf24;--warn-soft:rgba(251,191,36,.14);--bad:#f87171;--bad-soft:rgba(248,113,113,.14);
+  --r:14px;--font:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);background-image:radial-gradient(#ffffff0d 1px,transparent 1px);background-size:22px 22px;color:var(--text);font:14px/1.5 var(--font)}
+header{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 20px;background:#0f1115cc;backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:15px;font-weight:650;letter-spacing:-.01em}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;line-height:22px;padding:0 10px;border-radius:999px;background:var(--panel-2);color:var(--muted);border:1px solid var(--line);white-space:nowrap}
+.chip.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.chip.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.chip.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.state{font-size:20px;font-weight:750;letter-spacing:.04em;padding:4px 16px;border-radius:999px;border:2px solid currentColor}
+.state.off{color:var(--muted)}.state.idle{color:var(--warn)}.state.armed{color:var(--ok)}
+.spacer{flex:1}
+button,select,input{font:inherit;color:inherit}
+.btn{min-height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);font-weight:600;cursor:pointer}
+.btn:hover{filter:brightness(1.15)}
+.btn.on{background:var(--ok);color:#06210f;border-color:transparent}
+.btn.rec{background:var(--bad);color:#2a0606;border-color:transparent}
+.btn.small{min-height:26px;padding:0 10px;font-size:12px}
+select{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;min-height:36px;padding:0 10px}
+main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:16px;padding:16px 20px}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:0 10px 30px #0006}
+.card h2{margin:0 0 10px;font-size:11px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
+.card h2 .spacer{flex:1}
+.cam img{display:block;width:100%;border-radius:10px;background:#000;aspect-ratio:16/9;object-fit:contain}
+.cam .off{display:flex;align-items:center;justify-content:center;aspect-ratio:16/9;border-radius:10px;background:#000;color:var(--muted)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:12px;color:var(--muted)}
+.mic{display:flex;align-items:center;gap:12px}
+.meter{flex:1;height:8px;border-radius:99px;background:var(--panel-2);overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--ok);transition:width .1s}
+.to{font-size:16px;font-weight:650;margin:10px 0 4px}
+.to .muted{color:var(--muted);font-weight:500}
+.heard{display:flex;flex-direction:column-reverse;gap:4px;max-height:280px;overflow:auto;margin-top:8px}
+.heard div{display:grid;grid-template-columns:86px 1fr;gap:8px;font-size:13px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.heard .t{color:var(--muted);font-family:ui-monospace,monospace;font-size:11px;padding-top:2px}
+.heard .w{color:var(--muted);font-size:12px}
+.heard .w.cmd{color:var(--accent)}.heard .w.fail{color:var(--bad)}.heard .w.drop{color:var(--warn)}
+.listeners{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.say{display:flex;gap:8px;margin-top:10px}
+.say input{flex:1;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.gest{display:grid;grid-template-columns:40px 1fr;gap:6px 10px;align-items:center;font-size:13px}
+.gest .g{font-size:22px;text-align:center}
+.gest b{font-weight:650}
+.gest .sub{color:var(--muted);font-size:12px}
+.cmds{font-size:13px;line-height:1.9}
+.cmds code{background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:12px}
+.tune{display:grid;grid-template-columns:1fr 92px 46px;gap:6px 10px;align-items:center;font-size:12px}
+.tune label{color:var(--muted)}
+.tune input[type=range]{width:100%}
+.tune .v{font-family:ui-monospace,monospace;text-align:right}
+details summary{cursor:pointer;color:var(--muted);font-size:12px;margin-bottom:8px}
+.events{font-family:ui-monospace,monospace;font-size:12px;max-height:200px;overflow:auto;display:flex;flex-direction:column-reverse}
+.events div{padding:2px 0;border-bottom:1px dashed var(--line)}
+.events .t{color:var(--muted);margin-right:8px}
+.gesture{font-size:16px;font-weight:700;letter-spacing:.03em;padding:3px 12px;border-radius:999px;background:var(--panel-2);border:1px solid var(--line)}
+.banner{display:none;margin:12px 20px 0;padding:12px 16px;border-radius:12px;font-weight:650}
+.banner.teach{background:var(--ok-soft);color:var(--ok);font-size:22px}
+.banner.hint{background:var(--warn-soft);color:var(--warn)}
+.banner.bad{background:var(--bad-soft);color:var(--bad)}
+@media (max-width:1000px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>handless</h1>
+  <button id="mic" class="btn" title="The one mic every app shares">Mic</button>
+  <span id="voice" class="chip">voice</span>
+  <span class="spacer"></span>
+  <button id="hands-on" class="btn" title="Hand control: opens the camera">Hands: off</button>
+  <span id="state" class="state off">OFF</span>
+  <span id="gesture" class="gesture">NO HAND</span>
+  <span id="access" class="chip">accessibility</span>
+  <span id="fps" class="chip">fps</span>
+</header>
+<div id="warn" class="banner bad"></div>
+<div id="teachbox" class="banner"></div>
+<main>
+  <div class="col">
+    <section class="card">
+      <h2>Voice <span class="spacer"></span><span id="wake" class="chip"></span></h2>
+      <div class="mic"><span id="talk" class="chip">quiet</span><div class="meter"><i id="level"></i></div></div>
+      <div class="to" id="to"></div>
+      <div class="listeners" id="listeners"></div>
+      <div class="heard" id="heard"></div>
+      <form class="say" id="say-form"><input id="say" placeholder="Type what you would say, e.g. Computer, switch to the pull request tab" autocomplete="off"><button class="btn">Send</button></form>
+    </section>
+    <section class="card cam">
+      <h2>Hands <span class="spacer"></span><select id="camera" title="Camera"></select>
+        <button id="teach" class="btn small" title="Show each of the 5 gestures for 3 s, so handless learns your hand">Teach gestures</button>
+        <button id="rec" class="btn small" title="Record the camera view with the overlay to the run folder">Record</button>
+        <button id="control" class="btn small" title="When on, hold an open hand still for 1 s to arm.">Control: off</button></h2>
+      <img id="stream" alt="Camera with the tracked hand" hidden>
+      <div id="cam-off" class="off">Hand control is off. Say "Computer, hands on" or press Hands.</div>
+      <div class="row"><span id="seen"></span><span id="run"></span></div>
+    </section>
+  </div>
+  <div class="col">
+    <section class="card">
+      <h2>Say "Computer, …"</h2>
+      <div class="cmds">
+        <code>switch to the &lt;name&gt; tab</code> <code>tab 3</code> <code>open github.com</code> <code>open localhost 3000</code>
+        <code>new tab</code> <code>close tab</code> <code>back</code> <code>reload</code> <code>scroll down</code>
+        <code>switch to &lt;app&gt;</code> <code>open &lt;app&gt;</code> <code>other screen</code> <code>screen 2</code> <code>talk to &lt;app&gt;</code> <code>hands on</code> <code>hands off</code>
+        <code>stop listening</code> <code>what can I say</code>
+      </div>
+      <div class="row">Anything else you say goes to the app that is listening. Other phrasings go to Haiku, which can only pick one of these actions.</div>
+    </section>
+    <section class="card">
+      <h2>Gestures (right hand)</h2>
+      <div class="gest">
+        <div class="g">🖐️</div><div><b>OPEN HAND</b> <span class="sub">moves the cursor. Held still for 1 s (Control on): arms</span></div>
+        <div class="g">👌</div><div><b>PINCH</b> <span class="sub">thumb + index: left click, twice = double click. Pinch and move: drag</span></div>
+        <div class="g">🤌</div><div><b>3-FINGER PINCH</b> <span class="sub">thumb + index + middle: grab the page and move it, like a touchscreen</span></div>
+        <div class="g">☝️</div><div><b>POINT</b> <span class="sub">index out, the others curled: right click</span></div>
+        <div class="g">✊</div><div><b>FIST</b> <span class="sub">rest: nothing happens, the cursor stays</span></div>
+        <div class="g">🫥</div><div><b>Hand out of view, or touch the trackpad</b> <span class="sub">disarms</span></div>
+      </div>
+    </section>
+    <section class="card">
+      <details><summary>Hand tuning (live)</summary><div class="tune" id="tune"></div></details>
+      <details><summary>Hand events</summary><div class="events" id="events"></div></details>
+    </section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const post = (path, body) => fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body || {})}).then(r => r.json()).then(render);
+const TUNE = [
+  ['hand', 'Hand', ['right', 'left', 'any']],
+  ['mapping', 'Mapping', ['absolute', 'relative']],
+  ['box_cx', 'Box centre x', 0.2, 0.8, 0.01],
+  ['box_cy', 'Box centre y', 0.2, 0.8, 0.01],
+  ['box_w', 'Box width', 0.2, 0.9, 0.01],
+  ['rel_slow', 'Relative: slow hand (precise)', 5, 150, 1],
+  ['rel_fast', 'Relative: fast hand (far)', 50, 800, 10],
+  ['min_cutoff', 'Smoothing (low = steady)', 0.05, 4, 0.05],
+  ['beta', 'Speed response', 0, 0.03, 0.0005],
+  ['sticky_px', 'Sticky (px)', 0, 40, 1],
+  ['drag_move', 'Drag starts after a move of (hand sizes)', 0.1, 1.5, 0.05],
+  ['scroll_dead', 'Scroll dead zone', 0, 0.05, 0.002],
+  ['scroll_gain', 'Scroll distance', 0.2, 5, 0.1],
+  ['scroll_invert', 'Scroll invert', 'bool'],
+  ['reject_x', 'Taught: strictness (low = strict)', 1, 12, 0.5],
+  ['pinch_on', 'Untaught: pinch', 0.1, 0.6, 0.01],
+  ['pinch3_on', 'Untaught: 3-finger pinch', 0.1, 0.8, 0.01],
+  ['reach_min', 'Untaught: pinch reach min', 0.5, 1.6, 0.05],
+  ['after_scroll_s', 'No right click after a scroll (s)', 0, 3, 0.1],
+  ['arm_hold_s', 'Arm hold (s)', 0.3, 3, 0.1],
+  ['lost_disarm_s', 'Disarm after lost (s)', 0.3, 5, 0.1],
+];
+let built = false;
+function build() {
+  const box = $('tune');
+  for (const [k, label, a, b, step] of TUNE) {
+    const l = document.createElement('label'); l.textContent = label; box.append(l);
+    let input;
+    if (Array.isArray(a)) {
+      input = document.createElement('select');
+      for (const o of a) input.append(new Option(o, o));
+      input.onchange = () => post('/api/settings', {[k]: input.value});
+    } else if (a === 'bool') {
+      input = document.createElement('input'); input.type = 'checkbox';
+      input.onchange = () => post('/api/settings', {[k]: input.checked});
+    } else {
+      input = document.createElement('input'); input.type = 'range'; input.min = a; input.max = b; input.step = step;
+      input.oninput = () => { $('v-' + k).textContent = input.value; };
+      input.onchange = () => post('/api/settings', {[k]: parseFloat(input.value)});
+    }
+    input.id = 't-' + k; box.append(input);
+    const v = document.createElement('span'); v.className = 'v'; v.id = 'v-' + k; box.append(v);
+  }
+  built = true;
+}
+const EMOJI = {open: '🖐️', pinch: '👌', pinch3: '🤌', point: '☝️', fist: '✊', other: '❔', none: ''};
+let streaming = false;
+function renderVoice(v) {
+  $('mic').textContent = v.mic ? 'Mic: on' : 'Mic: off'; $('mic').className = 'btn' + (v.mic ? ' on' : '');
+  $('voice').textContent = v.error ? v.error : !v.ready ? 'loading Whisper…' : v.transcribing ? 'transcribing…' : 'ready';
+  $('voice').className = 'chip ' + (v.error ? 'bad' : v.ready ? 'ok' : 'warn');
+  $('wake').textContent = `wake word: ${v.wake_word}`;
+  $('talk').textContent = v.waiting_for_command ? 'say the command…' : v.speaking ? 'hearing you…' : v.mic ? 'quiet' : 'mic off';
+  $('talk').className = 'chip ' + (v.waiting_for_command ? 'warn' : v.speaking ? 'ok' : '');
+  $('level').style.width = Math.min(100, Math.round(v.level * 1500)) + '%';
+  const active = v.listeners.find(l => l.id === v.active);
+  $('to').innerHTML = active ? `Talk goes to <b>${esc(active.name)}</b>` + (active.hold ? ' <span class="muted">(paused: it is playing sound)</span>' : '')
+    : '<span class="muted">No app is listening: only "Computer, …" commands work.</span>';
+  $('listeners').innerHTML = v.listeners.map(l => `<button class="btn small${l.id === v.active ? ' on' : ''}" data-id="${esc(l.id)}">${esc(l.name)}${l.hold ? ' ⏸' : ''}</button>`).join('');
+  for (const b of $('listeners').querySelectorAll('button')) b.onclick = () => post('/api/listeners/focus', {id: b.dataset.id});
+  $('heard').innerHTML = v.heard.map(h => {
+    const cls = h.to.startsWith('command failed') ? 'fail' : h.to.startsWith('command') || h.to.startsWith('waiting') ? 'cmd' : h.to.startsWith('dropped') || h.to.startsWith('no app') ? 'drop' : '';
+    return `<div><span class="t">${new Date(h.t * 1000).toLocaleTimeString()}</span><span>“${esc(h.text)}”<br><span class="w ${cls}">${esc(h.to)}</span></span></div>`;
+  }).join('');
+}
+function renderHands(s) {
+  if (!built) build();
+  $('hands-on').textContent = 'Hands: ' + (s.on ? 'on' : 'off'); $('hands-on').className = 'btn' + (s.on ? ' on' : '');
+  $('stream').hidden = !s.on; $('cam-off').hidden = s.on;
+  if (s.on && !streaming) { $('stream').src = '/stream.mjpg?' + Date.now(); streaming = true; }
+  if (!s.on && streaming) { $('stream').removeAttribute('src'); streaming = false; }
+  const label = {off: 'OFF', idle: s.arm_progress > 0 ? `ARMING ${Math.round(s.arm_progress * 100)}%` : 'SHOW PALM', armed: 'ARMED'}[s.state];
+  $('state').textContent = label; $('state').className = 'state ' + s.state;
+  $('gesture').textContent = s.on ? `${EMOJI[s.gesture]} ${s.gesture_name}` + (s.action ? ` → ${s.action}` : '') : '—';
+  $('access').textContent = s.access ? 'accessibility ok' : 'accessibility missing';
+  $('access').className = 'chip ' + (s.access ? 'ok' : 'bad');
+  $('fps').textContent = s.on ? `${s.fps} fps · ${s.det_ms} ms` : 'camera off';
+  $('fps').className = 'chip ' + (!s.on ? '' : s.fps >= 24 ? 'ok' : s.fps >= 15 ? 'warn' : 'bad');
+  $('control').textContent = 'Control: ' + (s.control ? 'on' : 'off'); $('control').className = 'btn small' + (s.control ? ' on' : '');
+  $('rec').textContent = s.recording ? 'Recording' : 'Record'; $('rec').className = 'btn small' + (s.recording ? ' rec' : '');
+  $('teach').textContent = s.teach ? 'Teaching…' : (s.taught ? 'Teach again' : 'Teach gestures');
+  const cam = $('camera'), names = s.camera.names.join('|');
+  if (cam.dataset.names !== names) {
+    cam.dataset.names = names; cam.innerHTML = '';
+    (s.camera.names.length ? s.camera.names : ['camera 0']).forEach((n, i) => cam.append(new Option(`${i}: ${n}`, i)));
+  }
+  if (document.activeElement !== cam) cam.value = s.camera.index;
+  $('seen').textContent = s.on ? (s.hands.length ? 'seen: ' + s.hands.join(' · ') : 'no hand in view') : '';
+  $('run').textContent = s.run_dir ? 'log: ' + s.run_dir : '';
+  const tb = $('teachbox');
+  if (s.teach) { tb.style.display = 'block'; tb.className = 'banner teach'; tb.textContent = s.teach.prompt + `  (${Math.round(s.teach.progress * 100)}%)`; }
+  else if (s.on && !s.taught) { tb.style.display = 'block'; tb.className = 'banner hint'; tb.textContent = 'Optional: if gestures get mixed up, press "Teach gestures" (25 s) and show each of the 5 for 3 s.'; }
+  else tb.style.display = 'none';
+  const w = $('warn');
+  w.style.display = s.on && !s.access ? 'block' : 'none';
+  w.innerHTML = s.on && !s.access ? 'macOS has not allowed handless to move the mouse: System Settings → Privacy &amp; Security → Accessibility, switch on your terminal, then restart handless. <button class="btn small" id="ask">Ask macOS again</button>' : '';
+  if (s.on && !s.access) $('ask').onclick = () => post('/api/access');
+  for (const [k] of TUNE) {
+    const el = $('t-' + k); if (!el || document.activeElement === el) continue;
+    const v = s.settings[k];
+    if (el.type === 'checkbox') el.checked = !!v; else el.value = v;
+    $('v-' + k).textContent = typeof v === 'number' ? (+v.toFixed(4)) : '';
+  }
+  $('events').innerHTML = s.events.map(e => {
+    const rest = Object.entries(e).filter(([k]) => k !== 't' && k !== 'ev').map(([k, v]) => `${k}=${typeof v === 'object' ? JSON.stringify(v) : v}`).join(' ');
+    return `<div><span class="t">${new Date(e.t * 1000).toLocaleTimeString()}</span>${esc(e.ev)} ${esc(rest)}</div>`;
+  }).reverse().join('');
+}
+function render(s) { renderVoice(s.voice); renderHands(s.hands); }
+$('mic').onclick = () => post('/api/mic', {on: $('mic').textContent.endsWith('off')});
+$('hands-on').onclick = () => post('/api/hands', {on: $('hands-on').textContent.endsWith('off')});
+$('control').onclick = () => post('/api/control', {on: $('control').textContent.endsWith('off')});
+$('rec').onclick = () => post('/api/record', {on: $('rec').textContent === 'Record'});
+$('teach').onclick = () => post('/api/teach');
+$('camera').onchange = e => post('/api/camera', {index: +e.target.value});
+$('say-form').onsubmit = e => { e.preventDefault(); const t = $('say').value.trim(); if (t) post('/api/say', {text: t}); $('say').value = ''; };
+let down = false;
+async function tick() {
+  try {
+    render(await (await fetch('/api/state')).json());
+    if (down) { streaming = false; down = false; }  // the hub restarted: reconnect the camera stream
+  } catch (e) { down = true; $('voice').textContent = 'hub stopped'; $('voice').className = 'chip bad'; }
+  setTimeout(tick, 300);
+}
+tick();
+</script>
+</body>
+</html>

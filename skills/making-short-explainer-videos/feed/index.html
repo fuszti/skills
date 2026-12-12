@@ -101,6 +101,8 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--amber); outline
 }
 .ask-bar .msg { flex-basis: 100%; font-size: 12.5px; color: var(--fg-2); overflow-wrap: anywhere; }
 .ask-bar .msg:empty { display: none; }
+.ask-bar .heard { flex-basis: 100%; font-size: 14px; color: var(--fg); overflow-wrap: anywhere; }
+.ask-bar .heard:empty { display: none; }
 .rec { color: #f8a0a0; font-weight: 600; }
 /* The ask bar takes a band at the bottom, so the video and its notes move up and stay clear of it. */
 body.local .slide { padding-bottom: 112px; }
@@ -125,6 +127,7 @@ body.local .sound { bottom: 120px; }
   <input id="asktext" type="text" autocomplete="off" placeholder="Ask a follow-up (or pause and speak)">
   <button type="submit">Send</button>
   <span class="msg" id="askmsg" aria-live="polite"></span>
+  <span class="heard" id="heard"></span>
 </form>
 <p id="announce" class="sr-only" aria-live="polite"></p>
 
@@ -137,6 +140,7 @@ const askbar = document.getElementById("askbar");
 const micBtn = document.getElementById("mic");
 const askText = document.getElementById("asktext");
 const askMsg = document.getElementById("askmsg");
+const heardEl = document.getElementById("heard");
 let PARTS = [];
 let PAGE = {};
 const slides = [];
@@ -151,6 +155,14 @@ let micStream = null;
 let recorder = null;
 let chunks = [];
 let recFrom = null;
+let voiceMode = "page"; // "hub": the handless hub owns the mic, and serve.py gets what it hears
+let hubStarting = false;
+let listening = null; // hub mode, paused by hand: [part, at]
+let closing = false;
+let listenReq = Promise.resolve();
+let listenTimer = null;
+let audible = false;
+let soundReq = Promise.resolve();
 
 const io = new IntersectionObserver((entries) => {
   for (const e of entries) if (e.isIntersecting && e.intersectionRatio > 0.6) activate(slides.indexOf(e.target));
@@ -215,14 +227,18 @@ function addSlide(p, i) {
   v.addEventListener("pause", () => {
     if (i !== current || v.ended || a.waiting) return;
     state.hidden = false;
-    startRecording(i, v.currentTime);
+    if (voiceMode !== "hub") startRecording(i, v.currentTime);
+    else if (hubStarting) say("Starting the voice hub… Type the question, or pause again in a moment.");
+    else startListening(i, v.currentTime);
   });
   v.addEventListener("play", () => {
     state.hidden = true; ask.hidden = true; a.waiting = false;
     stopRecording();
+    stopListening(true); // another part already plays (scroll, autoplay): its narration must not wait
     requestAnimationFrame(watch);
   });
   v.addEventListener("seeked", sync);
+  for (const ev of ["play", "playing", "pause", "ended", "volumechange"]) v.addEventListener(ev, reportSound);
   v.addEventListener("ended", () => { if (i < PARTS.length - 1) go(i + 1); });
 
   const d = document.createElement("button");
@@ -242,7 +258,11 @@ function go(i) {
 
 function toggle(i) {
   const v = videos[i];
-  if (v.paused) v.play().catch(() => {}); else v.pause();
+  if (!v.paused) { v.pause(); return; }
+  if (closing) return;
+  // The hub sends the viewer's last words after a short silence: they go out before the narration starts.
+  if (listening) { stopListening().then(() => v.play().catch(() => {})); return; }
+  v.play().catch(() => {});
 }
 
 function activate(i) {
@@ -293,6 +313,74 @@ async function send(body, type, part, at) {
     say(`${j.status === "queued" ? "Queued (no Claude session listens)" : "Sent to Claude"}: “${j.text}”`);
     pollRequests();
   } catch { say("Not sent: the local server does not answer."); }
+}
+
+function showListening(j) {
+  const wake = (j.wake || "computer").replace(/^./, (c) => c.toUpperCase());
+  let warn = "";
+  if (j.hub === false) warn = "The voice hub does not answer. Type the question instead.";
+  else if (j.mic === false) warn = "The voice hub's mic is off. Switch it on on the hub page, or type the question.";
+  else if (j.ready === false) warn = "The voice hub is still loading Whisper…";
+  else if (j.mine === false) warn = `The voice hub sends talk to another app now. Say “${wake}, talk to shorts”.`;
+  if (warn) { if (askMsg.textContent !== warn) say(warn); return; }
+  const note = ` — speak, then press play to send. “${wake}, …” runs a command instead.`;
+  if (askMsg.textContent === `● Listening${note}`) return;
+  askMsg.innerHTML = '<span class="rec">● Listening</span>';
+  askMsg.append(note);
+}
+
+function startListening(part, at) {
+  if (listening || closing) return;
+  listening = [part, at];
+  heardEl.textContent = "";
+  showListening({});
+  listenReq = fetch("api/listen", { method: "POST", body: JSON.stringify({ on: true }) }).catch(() => {});
+  listenTimer = setInterval(pollListen, 500);
+}
+
+async function pollListen() {
+  try {
+    const j = await (await fetch("api/listen", { cache: "no-store" })).json();
+    if (!listening) return;
+    heardEl.textContent = j.texts.length ? `“${j.texts.join(" ")}”` : "";
+    showListening(j);
+  } catch {}
+}
+
+async function stopListening(now = false) {
+  if (!listening) return;
+  const [part, at] = listening;
+  listening = null;
+  closing = true;
+  clearInterval(listenTimer);
+  say("Sending…");
+  try {
+    await listenReq;
+    const r = await fetch("api/listen", { method: "POST", body: JSON.stringify({ on: false, now }) });
+    const { text } = await r.json();
+    if (text) await send(text, "text/plain;charset=utf-8", part, at); else say("");
+  } catch { say("Not sent: the local server does not answer."); }
+  finally { closing = false; heardEl.textContent = ""; }
+}
+
+// serve.py holds the hub (it drops all talk) while a part plays with sound. In order, so the last report wins.
+function reportSound() {
+  const on = videos.some((v) => !v.paused && !v.ended && !v.muted);
+  if (!local || voiceMode !== "hub" || on === audible) return;
+  audible = on;
+  soundReq = soundReq.then(() => fetch("api/sound", { method: "POST", body: JSON.stringify({ on }) })).catch(() => {});
+}
+
+// A closed tab must not keep the hub's focus or its hold.
+addEventListener("pagehide", () => {
+  if (listening) navigator.sendBeacon("api/listen", JSON.stringify({ on: false, now: true }));
+  if (audible) navigator.sendBeacon("api/sound", JSON.stringify({ on: false }));
+});
+
+function setVoice(j) {
+  voiceMode = j.voice === "hub" ? "hub" : "page";
+  hubStarting = Boolean(j.starting);
+  micBtn.hidden = voiceMode === "hub";
 }
 
 function startRecording(part, at) {
@@ -347,7 +435,7 @@ function pending() {
 function showPending() {
   const n = pending();
   micBtn.title = n ? `${n} follow-up(s) in progress` : "";
-  if (n && !recorder && !askMsg.textContent.startsWith("Sending")) {
+  if (n && !recorder && !listening && !closing && !askMsg.textContent.startsWith("Sending")) {
     const base = askMsg.textContent.replace(/ · \d+ follow-ups? in progress$/, "");
     askMsg.textContent = `${base}${base ? " · " : ""}${n} follow-up${n === 1 ? "" : "s"} in progress`;
   }
@@ -359,7 +447,11 @@ function showAttached(on) {
   if (attached && askMsg.textContent === DETACHED) say("");
 }
 async function pollAttached() {
-  try { showAttached((await (await fetch("local.json", { cache: "no-store" })).json()).session); } catch {}
+  try {
+    const j = await (await fetch("local.json", { cache: "no-store" })).json();
+    showAttached(j.session);
+    setVoice(j); // the hub may have joined, or this run fell back to the page's mic
+  } catch {}
 }
 async function pollRequests() {
   try { requests = (await (await fetch("requests.json", { cache: "no-store" })).json()).requests; showPending(); } catch {}
@@ -391,6 +483,7 @@ fetch("parts.json").then((r) => r.json()).then((cfg) => {
   fetch("local.json", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => {
     if (!j || !j.local) return;
     local = true;
+    setVoice(j);
     document.body.classList.add("local");
     askbar.hidden = false;
     showAttached(j.session);
