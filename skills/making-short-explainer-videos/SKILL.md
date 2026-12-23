@@ -83,7 +83,12 @@ hexgrad/Kokoro-82M `VOICES.md`).
 
 ## Follow-up requests (local feed)
 
-The local feed lets the viewer ask for more while watching. They turn on the mic, pause, speak, and press play.
+The local feed lets the viewer ask for more while watching. They pause, speak, and press play. By default (macOS)
+the feed joins the handless voice hub (`skills/handless`, started if it is not running), which owns the mic and
+Whisper for all apps. The feed gets what the hub hears only while the viewer has paused by hand. While a part plays
+with sound, the feed holds the hub, which then drops all talk, for every app: the narration reaches the mic.
+"Computer, …" stays a hub command. With `--voice page` (or `FEED_VOICE=page`), off macOS, or when the hub does not
+start, the viewer turns on the mic in the page, and
 `serve.py` writes the text with a local Whisper model (no audio leaves the machine): `mlx-whisper` on Apple
 Silicon, `faster-whisper` on Linux and Intel Macs, on a CUDA GPU when one loads, else on the CPU
 (`WHISPER_DEVICE=cpu` forces it). The first start downloads the model (~1.6 GB). New parts appear at the end of

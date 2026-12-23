@@ -2,13 +2,16 @@
 
 A Claude Code plugin. This repo is also its marketplace.
 
-You use two skills, and a third loads on its own. The other skills are building blocks that these load for you.
+You use three skills, and a fourth loads on its own. The other skills are building blocks that these load for you.
 
 - **`/shorts`:** narrated 16:9 explainer video threads about a pull request, a test run, a trace or any topic.
   Diagrams draw themselves in on the word that names them. Check parts run the check and show it as an experiment.
   The feed stops at each question, and you can ask follow-ups by voice while you watch.
 - **`/grill-deck`:** Claude grills you about a plan, design or decision in a local web app, with question cards,
   live research and voice input. It ends with a ledger of numbered decisions.
+- **`/handless`:** work without keyboard and mouse, for example from a treadmill. One voice hub that every app shares
+  (one mic, one local Whisper): "Computer, switch to the pull request tab" runs a command, anything else goes to the
+  app that listens, such as grill-deck. Webcam hand control moves, clicks, drags, scrolls and right-clicks in the air.
 - **`architecting-texts`:** loads when you put a text together with Claude: a post, thread, essay, newsletter or
   talk. Claude settles what the text says and how it is organized and told, layer by layer, before anything is
   drafted. Together with `/grill-deck` it turns the deck into a text design session.
@@ -87,18 +90,37 @@ Or in words: "grill me with the deck about this plan".
 
 What happens:
 
-1. A local web app opens in the browser. The first start downloads the Whisper model (~1.6 GB).
+1. A local web app opens in the browser. Voice goes through the shared `/handless` hub, which the deck starts when it
+   is not running; its first start downloads the Whisper model (~1.6 GB).
 2. Question cards appear on the right. Each card shows the options, Claude's recommendation and what would change
    it. Click an option, type, or just talk: the mic is always on, and a judge sends your finished thought after a
-   3 s undo window.
+   3 s undo window. "Computer, …" runs a command instead of answering.
 3. While you answer, background agents research the code and your team's tickets and chats, and draw one visual
    per question. Each answer opens the next questions of the design tree.
 4. When no question is left, a reviewer agent raises the points a reviewer would, Claude writes `ledger.md`
    (numbered decisions you can cite in the RFC and the PR), summarizes the plan in chat and waits for your
-   confirmation. Then the server stops and frees Whisper.
+   confirmation. Then the server stops; the hub frees Whisper once nothing has used it for 30 minutes.
 
 The session lives in `~/.grill-deck/<slug>`: start it again with the same subject to resume. It works with its
 defaults; no setup needed.
+
+## Using `/handless`
+
+```text
+/fuszti-skills:handless              # voice commands
+/fuszti-skills:handless with hands   # and hand control
+```
+
+A page opens at `http://localhost:8791/`. Say "Computer, …" and a command: switch to a tab by its name, open a site
+or `localhost 3000`, new tab, close tab, back, reload, scroll, switch to an app. Everything else you say goes to the
+app that listens: grill-deck and the shorts feed join the hub on their own and start it when it is not running, so
+only one Whisper model is ever loaded. The hub stops itself when nothing has used it for 30 minutes.
+
+Hand control: switch **Control** on, hold an open hand still for a second, then move it to move the cursor. Pinch to
+click (pinch and move to drag), pinch with three fingers to grab and scroll the page, point to right-click, and make a
+fist to rest. Drop your hand or touch the trackpad to stop. macOS asks your terminal app for the microphone, the
+camera, Accessibility (to move the mouse) and control of your browser, once each. Settings are in
+`~/.config/handless/config.json`; the gesture tuning is on the page. Hand control needs macOS.
 
 ## Putting a text together
 

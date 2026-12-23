@@ -68,7 +68,12 @@ async function poll() {
     const r = await fetch('/api/state', { cache: 'no-store' });
     const s = await r.json();
     if (s.version !== version) { version = s.version; S = s; render(); }
-    else { S.server = s.server; tick(); }
+    else { S.server = s.server; S.voice = s.voice; tick(); }
+    if (!voiceStarted && S.voice?.mode === 'page') {
+      // the state tells where the mic is: in hub mode the page never opens it (page mode can follow a failed hub start)
+      voiceStarted = true;
+      if (store('mic') !== false) micStart();
+    }
   } catch {
     $('#chat-state').className = 'chip bad';
     $('#chat-state').textContent = 'server down';
@@ -160,19 +165,23 @@ function elapsed(start, end) {
 
 function renderVoice() {
   if (!S) return;
+  const hub = hubMode() ? S.voice : null;
+  if (hub) paintHubMic();
   const talk = S.transcript.filter(t => !t.sent);
+  const last = S.transcript.at(-1);
   const heard = $('#heard');
   heard.replaceChildren();
   // only speech shows here: the live preview while talking, then the final text for a few seconds
   if (mic.speaking) heard.append(mic.live ? `“${mic.live}”` : h('span', { class: 'muted live', text: '…' }));
   else if (mic.final && Date.now() < mic.final.until) heard.append(`“${mic.final.text}”`);
+  else if (hub && last && !last.dropped && S.server.now - last.at < VAD.finalShown) heard.append(`“${last.text}”`);
+  else if (hub?.error) heard.append(h('span', { style: 'color:var(--bad)', text: `Voice hub: ${hub.error}` }));
   else if (mic.error && !mic.on) heard.append(h('span', { style: 'color:var(--bad)', text: `Mic not available: ${mic.error}` }));
   else {
-    const last = S.transcript.at(-1);
     if (last?.dropped && !last.sent && S.server.now - last.at < 20) {
       heard.append(h('span', { class: 'muted', text: `“${last.text}” · ignored as ${last.dropped} ` }),
         h('button', { type: 'button', class: 'linkbtn', text: 'Send anyway', onclick: () => post('/api/keep', { id: last.id }).then(refresh).catch(e => alertLine(`Not sent: ${e.message}`)) }));
-    }
+    } else if (hub) heard.append(h('span', { class: 'muted', text: hubHint(hub) }));
   }
   const j = $('#judge');
   const p = S.pending || { state: 'idle' };
@@ -688,12 +697,41 @@ function micStop() {
 }
 
 function paintMic() {
+  paintMicButton(mic.on ? 'Microphone on' : 'Microphone off');
+  renderVoice();
+}
+
+function paintMicButton(label) {
   const b = $('#mic');
   b.className = 'mic ' + (mic.on ? 'on' : 'off') + (mic.speaking ? ' speaking' : '');
   b.setAttribute('aria-pressed', String(mic.on));
-  b.setAttribute('aria-label', mic.on ? 'Microphone on' : 'Microphone off');
-  b.title = (mic.on ? 'Microphone on' : 'Microphone off') + ' (M)';
-  renderVoice();
+  b.setAttribute('aria-label', label);
+  b.title = label + ' (M)';
+}
+
+// ------------------------------------------------------------------ mic in hub mode: the handless hub hears
+
+// the hub owns the mic and one Whisper for every app; the button says whether what the user says comes to this deck
+let voiceStarted = false;
+const hubMode = () => S?.voice?.mode === 'hub';
+
+function paintHubMic() {
+  const v = S.voice;
+  mic.on = !!(v.focused && v.mic);
+  mic.speaking = mic.on && !!(v.speaking || v.transcribing);
+  paintMicButton(mic.on ? 'Talk goes to this deck' : 'Talk does not go to this deck');
+}
+
+function hubHint(v) {
+  const wake = (v.wake_word || 'computer').replace(/^./, c => c.toUpperCase());
+  if (v.starting) return 'Starting the voice hub…';
+  if (!v.mic) return 'The voice hub\'s mic is off · click the mic to turn it on';
+  if (!v.ready) return 'The voice hub is loading Whisper…';
+  return (mic.on ? '' : 'Talk goes elsewhere · click the mic to bring it here · ') + `Say “${wake}, …” for a command`;
+}
+
+async function hubMic(on) {
+  try { S.voice = (await post('/api/mic', { on })).voice; renderVoice(); } catch (e) { alertLine(`Voice hub: ${e.message}`); }
 }
 
 function makeVad(rate) {
@@ -895,7 +933,12 @@ window.addEventListener('message', e => {
   if (problems.length) post('/api/visual-lint', { for: frame.dataset.qid, vid: frame.dataset.vid, problems }).catch(() => {});
 });
 
-$('#mic').addEventListener('click', () => (mic.on ? micStop() : micStart()));
+$('#mic').addEventListener('click', () => {
+  if (!S) return;  // the first state tells where the mic is
+  if (hubMode()) hubMic(!mic.on);
+  else if (mic.on) micStop();
+  else micStart();
+});
 $('#send').addEventListener('click', sendAnswers);
 $('#chat-send').addEventListener('click', sendChat);
 $('#chat-input').value = store('chatDraft') || '';
@@ -928,4 +971,3 @@ document.addEventListener('keydown', e => {
 });
 
 poll();
-if (store('mic') !== false) micStart();
