@@ -104,6 +104,9 @@ What happens:
 The session lives in `~/.grill-deck/<slug>`: start it again with the same subject to resume. It works with its
 defaults; no setup needed.
 
+**On the phone:** ask for the deck from a Claude session on your phone, for example during a voice call. The cards
+open as a private page in Claude: jump between them, tap an answer, or ask for a drawing, and say the rest in the call.
+
 ## Using `/handless`
 
 ```text

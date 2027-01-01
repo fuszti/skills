@@ -1,6 +1,6 @@
 ---
 name: grill-deck
-description: Grill the user about a plan, design or decision through a local web app - question cards with options and a recommendation, an always-on mic with local speech-to-text (Whisper) and a Haiku judge that sends finished thoughts, background research and code probes shown live, and a visual per question. Use when the user types /grill-deck, or asks to be grilled with the deck, with voice, or in the browser.
+description: Grill the user about a plan, design or decision through a local web app - question cards with options and a recommendation, an always-on mic with local speech-to-text (Whisper) and a Haiku judge that sends finished thoughts, background research and code probes shown live, and a visual per question. Use when the user types /grill-deck, or asks to be grilled with the deck, with voice, in the browser, or on the phone during a call.
 ---
 
 # grill-deck
@@ -19,6 +19,9 @@ branches into the decisions that hang off it. The user answers in a local web ap
 Finding facts is your job, never the user's. Decisions are the user's: put each on a card and wait.
 
 ## Start
+
+On a phone, during a voice call, or in a cloud session, the local server cannot run: follow `reference/phone.md` instead
+of the rest of this file's commands. The cards are then a private artifact, and the call is the mic.
 
 1. Pick a kebab-case `<slug>` for the subject. The session folder is `~/.grill-deck/<slug>` (it survives restarts:
    starting it again resumes the tree).
