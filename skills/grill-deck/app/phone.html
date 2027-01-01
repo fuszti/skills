@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Grill-deck on the phone</title>
+<meta name="claude:search" content="A phone-sized deck of decision questions to use during a voice call. Swipe or jump freely between cards, tap an option, add a note, and ask for a drawing or an explanation on any card. Settled cards leave the deck. Answers open follow-up questions and show up in a map of the whole decision tree. Dark violet look with a light version. Like flashcards, a survey or a design interview.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F3F4F8,#0B0E14);--panel:light-dark(#fff,#121722);--panel2:light-dark(#F0F1F6,#19202E);--line:light-dark(#DDE1EA,#283143);--text:light-dark(#14161C,#E8ECF4);--muted:light-dark(#555D6C,#A0AABB);--acc:light-dark(#5B4BE0,#8B7CFF);--on:light-dark(#fff,#0B0E14);--soft:light-dark(#ECEAFD,#211F42);--ok:light-dark(#147A49,#4ADE9B);--warn:light-dark(#9A5606,#F5B454);--bad:light-dark(#B42318,#F87171);--pink:light-dark(#BE185D,#F472B6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#app{height:100%;display:flex;flex-direction:column;max-width:760px;margin:auto;padding-top:env(safe-area-inset-top)}
+header{padding:10px 16px 4px;display:flex;align-items:center;gap:10px}
+h1{font-size:17px;line-height:1.25;margin:0;flex:1}
+#st{font-size:13px;color:var(--muted);flex:none}
+#dots{display:flex;gap:2px;overflow-x:auto;padding:0 12px;flex:none;scrollbar-width:none}
+#dots::-webkit-scrollbar{display:none}
+#dots button{flex:none;width:44px;display:grid;place-items:center;padding:0}
+#dots span{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--line);font-size:14px;font-weight:600;color:var(--muted)}
+#dots .done span{background:var(--soft);color:var(--acc);border-color:transparent}
+#dots .on span{background:var(--acc);color:var(--on);border-color:var(--acc)}
+#note{display:block;text-align:left;margin:6px 16px 0;padding:10px 12px;border-radius:12px;background:var(--soft);font-size:15px}
+#deck{flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+#deck::-webkit-scrollbar{display:none}
+.card{flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always;overflow-y:auto;padding:10px 16px 28px}
+.card h2{font-size:26px;line-height:1.15;margin:4px 0 8px;letter-spacing:-.01em;text-wrap:balance}
+.card p{margin:0 0 12px}.topic{color:var(--muted);font-size:14px}.high{color:var(--warn)}
+.opts{display:grid;gap:8px;margin:14px 0}
+.opt{display:grid;grid-template-columns:24px 1fr;gap:10px;text-align:left;padding:12px;border-radius:14px;background:var(--panel);border:1.5px solid var(--line);width:100%}
+.opt i{width:22px;height:22px;border-radius:50%;border:2px solid var(--muted);margin-top:1px;display:grid;place-items:center;font-style:normal;font-size:14px;line-height:1;color:transparent}
+.multi .opt i{border-radius:6px}
+.opt b{font-weight:600;display:block}.opt small{display:block;color:var(--muted);font-size:14px;line-height:1.4;margin-top:2px}
+.opt em{font-style:normal;font-size:13px;color:var(--acc);font-weight:600;display:block;margin-top:4px}
+.opt[aria-pressed=true]{border-color:var(--acc);background:var(--soft)}
+.opt[aria-pressed=true] i{background:var(--acc);border-color:var(--acc);color:var(--on)}
+.by{font-size:14px;color:var(--ok);margin:0 0 10px}
+details{border-top:1px solid var(--line)}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;font-size:15px;list-style:none}
+summary::-webkit-details-marker{display:none}summary::after{content:"+";margin-left:auto;font-size:20px;color:var(--muted);font-weight:400}details[open] summary::after{content:"–"}
+details p{font-size:15px}
+textarea{width:100%;font:16px/1.4 inherit;font-family:inherit;color:inherit;background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:12px;min-height:76px;resize:none;overflow:hidden;margin:4px 0 0}
+.fin{width:100%;margin-top:8px;border-radius:14px;font-weight:600;border:1.5px solid var(--acc);color:var(--acc);min-height:48px}
+.acts{display:flex;gap:8px;margin:12px 0}
+.acts button{flex:1;border-radius:12px;background:var(--panel2);font-weight:600;font-size:15px;padding:0 10px}
+.acts button[disabled]{opacity:.6}
+.x{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
+.x h3{margin:0 0 2px;font-size:16px;line-height:1.3}.x .hint{color:var(--muted);font-size:14px;margin:0 0 12px}.x .txt{white-space:pre-wrap;margin:6px 0 0;font-size:15px}
+.flow{display:grid;gap:0}.flow>div{border:1.5px solid var(--line);border-radius:12px;padding:9px 12px;background:var(--panel2)}
+.flow>div.m{border-color:var(--acc);background:var(--soft)}.flow>s{text-decoration:none;text-align:center;color:var(--muted);line-height:22px;font-size:14px}
+.v b{display:block;font-size:15px;line-height:1.3}.v small{display:block;font-size:13.5px;line-height:1.35;color:var(--muted)}
+.cmp{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px}.cmp>div{border:1.5px solid var(--line);border-radius:12px;padding:10px;font-size:14px;line-height:1.35}
+.cmp>div.m{border-color:var(--acc);background:var(--soft)}.cmp u{text-decoration:none;display:block;margin-top:7px;padding-left:18px;position:relative}
+.cmp u::before{content:"+";position:absolute;left:2px;font-weight:700;color:var(--ok)}.cmp u.no::before{content:"–";color:var(--bad)}
+.cmp.many{grid-template-columns:minmax(0,1fr)}
+.hub{display:grid;gap:6px}.hub .c{background:var(--acc);color:var(--on);border-radius:12px;padding:12px;text-align:center;font-weight:700}
+.hub .n{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.hub .n>div{border:1.5px solid var(--line);border-radius:12px;padding:9px;background:var(--panel2)}.hub p{margin:0;text-align:center;color:var(--muted);font-size:13.5px}
+.day{display:grid;gap:12px}.bar{position:relative;height:46px;background:var(--panel2);border-radius:8px;margin-top:4px;overflow:hidden}
+.bar span{position:absolute;top:0;bottom:0;border-radius:6px;font-size:13px;line-height:1.15;padding:3px 5px;display:flex;align-items:center;overflow:hidden;background:var(--line);border-right:2px solid var(--panel)}
+.bar .own{background:var(--acc);color:var(--on)}.bar .busy{background:repeating-linear-gradient(135deg,var(--line) 0 5px,var(--panel2) 5px 10px)}
+.ax{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}
+nav{display:flex;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--panel)}
+nav button{border-radius:14px;font-weight:600;padding:0 14px;min-height:48px;background:var(--panel2)}
+#send{flex:1;background:var(--acc);color:var(--on)}#send[disabled]{background:var(--panel2);color:var(--muted)}
+nav svg{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(80px + env(safe-area-inset-bottom));max-width:560px;margin:auto;background:var(--text);color:var(--bg);border-radius:14px;padding:12px 16px;font-size:15px;text-align:left;z-index:5}
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:760px;max-height:86%;background:var(--panel);color:var(--text);border-radius:20px 20px 0 0;overflow-y:auto}
+dialog::backdrop{background:rgba(5,7,12,.6)}dialog>div{padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
+dialog header{padding:0;position:sticky;top:0}dialog h2{font-size:20px;margin:0;flex:1}dialog h3{font-size:14px;color:var(--muted);font-weight:600;margin:16px 0 2px}
+.row{width:100%;text-align:left;display:block;padding:9px 0;border-bottom:1px solid var(--line)}.row b{display:block;font-weight:600;line-height:1.3}.row small{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:var(--muted);font-size:14px}.row.a small{color:var(--acc)}.row[disabled]{opacity:.55;cursor:default}
+#empty{margin:auto;padding:24px;text-align:center;color:var(--muted);max-width:420px}
+@media(prefers-reduced-motion:no-preference){#deck{scroll-behavior:smooth}}
+</style></head><body>
+<div id="app">
+<header><h1 id="title">Grill-deck</h1><span id="st"></span></header>
+<div id="dots" role="tablist" aria-label="Questions"></div>
+<button id="note" aria-label="Hide the message" hidden></button>
+<main id="deck" tabindex="-1"><p id="empty">Loading the questions…</p></main>
+<nav><button id="prev" aria-label="Previous question"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="mapb">Map</button><button id="send" disabled>Send</button><button id="next" aria-label="Next question"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></nav>
+</div>
+<button id="toast" hidden></button>
+<dialog id="map"><div><header><h2 id="maph">Decision map</h2><button id="close">Close</button></header><div id="tree"></div></div></dialog>
+<script>
+{
+const $=i=>document.getElementById(i), el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=String(x);return e}, arr=x=>Array.isArray(x)?x:[];
+const HU={
+  "{n} new questions opened from this.": "{n} új kérdés nyílt ebből.",
+  "{n} open": "{n} nyitott",
+  "Send ({n})": "Küldés ({n})",
+  "Answers:": "Válaszok:",
+  "asks for: ": "kér: ",
+  "We are talking about this now: ": "Most erről beszélünk: ",
+  "Settled and out of the deck. Tap here to bring it back.": "Eldöntve, kikerült a pakliból. Koppints ide, ha visszahoznád.",
+  "That was not saved. Tap it again.": "Ezt nem sikerült elmenteni. Koppints rá újra.",
+  "recommended": "javasolt",
+  "This drawing cannot be shown.": "Ezt az ábrát nem tudom megjeleníteni.",
+  " · hard to undo": " · nehezen visszafordítható",
+  "My recommendation": "Ezt javaslom",
+  "A new question opened from this.": "Új kérdés nyílt ebből.",
+  "You can pick more than one.": "Többet is választhatsz.",
+  "Drawing": "Ábra",
+  "Explanation": "Magyarázat",
+  "Your own answer or a note": "Saját válasz vagy megjegyzés",
+  "Your answer, or say it in the call": "A válaszod, vagy mondd el a hívásban",
+  "Done with this": "Kész ezzel",
+  "Draw it": "Rajzold le",
+  "Drawing…": "Rajzolom…",
+  "Explain it": "Magyarázd el",
+  "Writing…": "Írom…",
+  "Why I recommend this": "Miért ezt javaslom?",
+  "What speaks against it": "Mi szól ellene?",
+  "What would change my mind": "Mitől gondolnám meg magam?",
+  "You said this in the call. Tap to change it.": "A hívásban mondtad. Koppintással átírhatod.",
+  "No open question is left. What you settled is on the Map.": "Nincs több nyitott kérdés. Amit eldöntöttél, a Térképen találod.",
+  "This deck has no questions yet.": "Még nincs kérdés ebben a pakliban.",
+  "Sending…": "Küldöm…",
+  "All sent": "Minden elküldve",
+  "Send": "Küldés",
+  "Still open": "Még nyitott",
+  "Settled": "Eldöntve",
+  "May open later": "Később nyílhat meg",
+  "depends on an earlier answer": "egy korábbi választól függ",
+  "Noted. Press Send to ask Claude for it.": "Felírtam. A Küldés gombbal kérem meg rá Claude-ot.",
+  "In other words": "Másképp elmondva",
+  "Too many requests right now. Try again in a minute.": "Most túl sok a kérés, próbáld egy perc múlva.",
+  "That did not work. Tap again.": "Ez most nem sikerült, koppints újra.",
+  "no answer": "nincs válasz",
+  "error": "hiba",
+  "Sent. Claude works on it and puts the next cards here.": "Elküldve. Claude feldolgozza, és ide teszi a folytatást.",
+  "Your answers are saved, but this page cannot reach Claude. Say in the call: “look at the deck”.": "A válaszaid el vannak mentve, de innen nem tudok szólni Claude-nak. Mondd a hívásban: „nézd meg a paklit”.",
+  "It was not sent. Try again.": "Nem ment el. Próbáld újra.",
+  "The connection to the data was lost. Open the page again.": "Megszakadt a kapcsolat az adatokkal. Nyisd meg újra az oldalt.",
+  "New questions arrived.": "Új kérdések érkeztek.",
+  "Open this page in Claude.": "Ezt az oldalt a Claude-ban nyisd meg.",
+  "The questions are slow to arrive. If it stays like this, open the page again.": "Lassan érkeznek a kérdések. Ha így marad, nyisd meg újra az oldalt.",
+  "Sign in to Claude to see the questions.": "A kérdésekhez be kell jelentkezned a Claude-ba.",
+  "The saved questions cannot be reached. Open the page again.": "Nem érem el a mentett kérdéseket. Nyisd meg újra az oldalt.",
+  "Questions": "Kérdések",
+  "Hide the message": "Üzenet elrejtése",
+  "Previous question": "Előző kérdés",
+  "Next question": "Következő kérdés",
+  "Map": "Térkép",
+  "Decision map": "Döntési térkép",
+  "Close": "Bezárás",
+  "Loading the questions…": "A kérdések betöltése…"
+};
+// Add a language: one more table of the same keys. The deck document's `lang` picks it; English is the fallback.
+const LANGS={hu:HU};let lang=(navigator.language||'en').slice(0,2);
+const L=(k,v)=>(LANGS[lang]?.[k]??k).replace(/\{(\w+)\}/g,(_,n)=>v?.[n]??'');
+const chrome=()=>{document.documentElement.lang=lang;$('mapb').textContent=L('Map');$('maph').textContent=L('Decision map');$('close').textContent=L('Close');[['dots','Questions'],['note','Hide the message'],['prev','Previous question'],['next','Next question']].forEach(([i,k])=>$(i).setAttribute('aria-label',L(k)))};
+let db,sample,comments,base,deckId,deck={},Q=[],A={},X=[],cur=null,thread,unsub=[],busy={},lastFocus,seen,gone,at=0;
+const cards={}, timers={}, chain={};
+const has=id=>{const a=A[id];return !!a&&(arr(a.pick).length>0||!!(a.note||'').trim())};
+const open=q=>arr(q.prereqs).every(has)&&(!q.when||arr(A[q.when.q]?.pick).some(i=>arr(q.when.in).includes(i)));
+const peek=new Set(),opened=()=>Q.filter(open),settled=q=>has(q.id)&&!!(A[q.id].sent||A[q.id].done);
+const vis=()=>opened().filter(q=>!settled(q)||peek.has(q.id)),num=q=>opened().indexOf(q)+1;
+const goto=id=>{const q=Q.find(q=>q.id===id);if(!q||!open(q))return;if(settled(q))peek.add(id);frame();jump(id)};
+const finish=id=>{flush(id);peek.delete(id);if(!A[id].sent)save(id,{done:true});else frame();toast(L('Settled and out of the deck. Tap here to bring it back.'),()=>goto(id),3500)};
+const grow=t=>{if(!t.isConnected)return;t.style.height='auto';t.style.height=t.scrollHeight+4+'px'};
+const label=q=>{const a=A[q.id]||{};return [arr(a.pick).map(i=>q.options?.[i]?.label).filter(Boolean).join(', '),(a.note||'').trim()].filter(Boolean).join(' · ')};
+const unsent=()=>opened().filter(q=>A[q.id]&&!A[q.id].sent&&(has(q.id)||arr(A[q.id].want).length));
+
+let tt;const toast=(m,f,ms=5000)=>{const t=$('toast');t.textContent=m;t.hidden=false;t.onclick=()=>{t.hidden=true;f&&f()};clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,ms)};
+const save=(id,p)=>{A[id]={pick:[],note:'',...A[id],...p,sent:p.sent||false,done:p.done||false,at:Date.now()};patch(id);frame();
+  if(!base)return;const d=A[id];chain[id]=(chain[id]||Promise.resolve()).then(()=>A[id]===d&&base.collection('answers').doc(id).set(d)).catch(()=>toast(L('That was not saved. Tap it again.')))};
+
+const draw=s=>{const v=el('div','v');s=s||{};
+  if(s.kind==='flow'){const f=el('div','flow');arr(s.steps).forEach((p,i)=>{if(i)f.append(el('s','',p.arrow||'↓'));const d=el('div',p.mark?'m':'');d.append(el('b','',p.label));if(p.note)d.append(el('small','',p.note));f.append(d)});v.append(f)}
+  else if(s.kind==='compare'){const c=arr(s.cols),f=el('div','cmp'+(c.length>2?' many':''));f.style.setProperty('--n',c.length||1);c.forEach(p=>{const d=el('div',p.mark?'m':'');d.append(el('b','',p.label));if(p.mark)d.append(el('small','',L('recommended')));arr(p.points).forEach(o=>d.append(el('u',o.ok===false?'no':'',o.text)));f.append(d)});v.append(f)}
+  else if(s.kind==='hub'){const f=el('div','hub'),g=(l,t)=>{if(!l.length)return;const n=el('div','n');l.forEach(p=>{const d=el('div');d.append(el('b','',p.label));if(p.note)d.append(el('small','',p.note));n.append(d)});return n};
+    const i=g(arr(s.in)),o=g(arr(s.out));if(i)f.append(i,el('p','','↓ '+(s.inLabel||'')));f.append(el('div','c',s.center));if(o)f.append(el('p','','↓ '+(s.outLabel||'')),o);v.append(f)}
+  else if(s.kind==='day'){const a=+s.from||7,b=+s.to||22,f=el('div','day');arr(s.rows).forEach(r=>{const d=el('div');d.append(el('b','',r.label));const t=el('div','bar');arr(r.blocks).forEach(k=>{const e=el('span',k.tone==='own'?'own':k.tone==='busy'?'busy':'',k.label),x=Math.max(a,+k.from),y=Math.min(b,+k.to);if(!(y>x))return;e.style.left=(x-a)/(b-a)*100+'%';e.style.width=(y-x)/(b-a)*100+'%';t.append(e)});d.append(t);f.append(d)});const x=el('div','ax');for(let i=0;i<=3;i++)x.append(el('span','',Math.round(a+(b-a)*i/3)+':00'));f.append(x);v.append(f)}
+  else v.append(el('p','txt',s.text||L('This drawing cannot be shown.')));
+  return v};
+
+const build=q=>{const c=cards[q.id]?.node||el('section','card');const old=c.querySelector('textarea'),keep=old&&document.activeElement===old?[old.value,old.selectionStart]:null,y=c.scrollTop;
+  c.replaceChildren();c.dataset.id=q.id;
+  const t=el('div','topic',q.topic||'');if(q.stake==='high')t.append(el('span','high',L(' · hard to undo')));
+  c.append(t,el('h2','',q.title));if(q.body)c.append(el('p','',q.body));
+  const by=el('p','by');by.hidden=true;c.append(by);
+  if(arr(q.options).length){const o=el('div','opts'+(q.multi?' multi':''));q.options.forEach((p,i)=>{const b=el('button','opt');b.append(el('i','','✓'));const d=el('div');d.append(el('b','',p.label));if(p.note)d.append(el('small','',p.note));if(q.rec===i)d.append(el('em','',L('My recommendation')));b.append(d);
+      b.onclick=()=>{const k=arr(A[q.id]?.pick),n=vis().length,on=k.includes(i);save(q.id,{pick:on?k.filter(j=>j!==i):q.multi?[...k,i]:[i],by:'tap'});const m=vis().length;if(m>n)toast(m-n===1?L('A new question opened from this.'):L('{n} new questions opened from this.',{n:m-n}),null,2500)};o.append(b)});c.append(o)}
+  if(q.multi)c.append(el('p','topic',L('You can pick more than one.')));
+  X.filter(x=>x.q===q.id).forEach(x=>{const b=el('div','x');b.append(el('h3','',x.title||(x.spec?L('Drawing'):L('Explanation'))));if(x.hint)b.append(el('p','hint',x.hint));b.append(x.spec?draw(x.spec):el('p','txt',x.text));c.append(b)});
+  const ta=el('textarea');ta.id='n-'+q.id;ta.setAttribute('aria-label',L('Your own answer or a note'));ta.placeholder=arr(q.options).length?L('Your own answer or a note'):L('Your answer, or say it in the call');ta.value=keep?keep[0]:A[q.id]?.note||'';
+  ta.oninput=()=>{grow(ta);clearTimeout(timers[q.id]);timers[q.id]=setTimeout(()=>flush(q.id),700)};ta.onblur=()=>flush(q.id);c.append(ta);
+  const fin=el('button','fin',L('Done with this'));fin.onclick=()=>finish(q.id);c.append(fin);
+  const ac=el('div','acts');[['visual',L('Draw it'),L('Drawing…')],['explain',L('Explain it'),L('Writing…')]].forEach(([k,n,w])=>{const b=el('button','',busy[q.id+k]?w:n);b.disabled=!!busy[q.id+k];b.onclick=()=>ask(q,k);ac.append(b)});c.append(ac);
+  [[L('Why I recommend this'),q.why],[L('What speaks against it'),q.counter],[L('What would change my mind'),q.flip]].forEach(([h,x])=>{if(!x)return;const d=el('details');d.append(el('summary','',h),el('p','',x));c.append(d)});
+  cards[q.id]={node:c,ta,by,fin,sig:sig(q)};patch(q.id);if(keep){requestAnimationFrame(()=>{ta.focus();ta.setSelectionRange(keep[1],keep[1])})}c.scrollTop=y;return c};
+const sig=q=>JSON.stringify([lang,q,X.filter(x=>x.q===q.id),busy[q.id+'visual'],busy[q.id+'explain']]);
+const flush=id=>{clearTimeout(timers[id]);const v=cards[id].ta.value;if(v!==(A[id]?.note||''))save(id,{note:v,by:'tap'})};
+const patch=id=>{const c=cards[id];if(!c)return;const a=A[id]||{},k=arr(a.pick);c.node.querySelectorAll('.opt').forEach((b,i)=>b.setAttribute('aria-pressed',k.includes(i)));
+  c.fin.hidden=!has(id);c.by.hidden=!(a.by==='voice');c.by.textContent=L('You said this in the call. Tap to change it.');if(document.activeElement!==c.ta&&c.ta.value!==(a.note||''))c.ta.value=a.note||'';requestAnimationFrame(()=>grow(c.ta))};
+
+const frame=()=>{const v=vis(),D=$('deck');
+  if(!v.length){if(!$('empty')){const p=el('p','',Q.length?L('No open question is left. What you settled is on the Map.'):L('This deck has no questions yet.'));p.id='empty';D.replaceChildren(p)}else if(seen)$('empty').textContent=Q.length?L('No open question is left. What you settled is on the Map.'):L('This deck has no questions yet.')}
+  else{$('empty')?.remove();
+    const want=v.map(q=>cards[q.id]?.sig===sig(q)?cards[q.id].node:build(q));
+    [...D.children].forEach(n=>want.includes(n)||n.remove());want.forEach((n,i)=>D.children[i]!==n&&D.insertBefore(n,D.children[i]||null));
+    if(!cur)try{cur=sessionStorage.getItem('cur-'+deckId)}catch{}
+    if(!cur||!v.some(q=>q.id===cur))cur=v[Math.min(at,v.length-1)].id;try{sessionStorage.setItem('cur-'+deckId,cur)}catch{}
+    const i=at=v.findIndex(q=>q.id===cur);if(Math.round(D.scrollLeft/D.clientWidth)!==i&&!moving)jump(cur,true)}
+  const t=$('dots'),sg=v.map(q=>q.id+num(q)+has(q.id)+(q.id===cur)).join();if(t.dataset.s!==sg){t.dataset.s=sg;t.replaceChildren(...v.map(q=>{const b=el('button',(has(q.id)?'done ':'')+(q.id===cur?'on':''));b.append(el('span','',num(q)));b.setAttribute('role','tab');b.setAttribute('aria-selected',q.id===cur);b.setAttribute('aria-label',`${num(q)}. ${q.title}`);b.onclick=()=>jump(q.id);return b}));const o=t.querySelector('.on');if(o)t.scrollLeft=o.offsetLeft-t.offsetLeft-t.clientWidth/2+22}
+  $('title').textContent=deck.title||'Grill-deck';document.querySelector('#st').textContent=Q.length?L('{n} open',{n:v.length}):'';
+  $('note').hidden=!deck.note||deck.note===gone;$('note').textContent=(deck.note||'')+'  ✕';
+  const u=unsent().length;$('send').disabled=!u||busy.send;$('send').textContent=busy.send?L('Sending…'):u?L('Send ({n})',{n:u}):L('All sent');if(!opened().some(q=>has(q.id)))$('send').textContent=L('Send')};
+let moving=0,mt;$('note').onclick=()=>{gone=deck.note;frame()};
+const jump=(id,now)=>{const v=vis(),i=v.findIndex(q=>q.id===id);if(i<0)return;cur=id;moving=1;clearTimeout(mt);mt=setTimeout(()=>{moving=0;frame()},now?60:500);const D=$('deck');D.scrollTo({left:i*D.clientWidth,behavior:now||Math.abs(D.scrollLeft/D.clientWidth-i)>1.5?'instant':'auto'});if(!now)frame()};
+let sc;$('deck').addEventListener('scroll',()=>{if(moving)return;clearTimeout(sc);sc=setTimeout(()=>{const D=$('deck'),q=vis()[Math.round(D.scrollLeft/D.clientWidth)];if(q&&q.id!==cur){cur=q.id;frame()}},80)});
+addEventListener('resize',()=>cur&&jump(cur,true));
+const step=n=>{const v=vis(),q=v[v.findIndex(q=>q.id===cur)+n];if(q)jump(q.id)};
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA'||$('map').open)return;if(e.key==='ArrowLeft')step(-1);if(e.key==='ArrowRight')step(1)});
+
+$('mapb').onclick=()=>{const t=$('tree');t.replaceChildren();[[L('Still open'),q=>open(q)&&!settled(q)],[L('Settled'),q=>open(q)&&settled(q)],[L('May open later'),q=>!open(q)]].forEach(([h,f])=>{const l=Q.filter(f);if(!l.length)return;t.append(el('h3','',`${h} (${l.length})`));l.forEach(q=>{const o=open(q),b=el('button','row'+(has(q.id)?' a':''));b.append(el('b','',(o?num(q)+'. ':'')+q.title),el('small','',o?label(q)||q.topic:L('depends on an earlier answer')));b.disabled=!o;b.onclick=()=>{$('map').close();goto(q.id)};t.append(b)})});$('map').showModal()};
+$('close').onclick=()=>$('map').close();$('map').onclick=e=>{if(e.target===$('map'))$('map').close()};
+
+const SPEC=`Return ONE JSON object: {"title":"max 8 words","hint":"one sentence: what to look at","spec":...}. The spec is one of:
+{"kind":"flow","steps":[{"label":"","note":"","mark":true}]} for a process, 3-6 steps
+{"kind":"compare","cols":[{"label":"","mark":true,"points":[{"ok":true,"text":""}]}]} to compare options, 2-4 columns, at most 4 short points each
+{"kind":"hub","in":[{"label":"","note":""}],"inLabel":"","center":"","out":[{"label":"","note":""}],"outLabel":""} for what feeds a thing and what it feeds
+{"kind":"day","from":7,"to":22,"rows":[{"label":"","blocks":[{"from":9,"to":12,"label":"short","tone":"own|busy|work"}]}]} for a day plan
+Use mark only on the recommended element. Pick the kind that shows the decision best. It is for a phone: keep the texts short.`;
+const ask=async(q,k)=>{const key=q.id+k;flush(q.id);const want=()=>{save(q.id,{want:[...new Set([...arr(A[q.id]?.want),k])]});toast(L('Noted. Press Send to ask Claude for it.'))};
+  if(!sample)return want();busy[key]=1;frame();
+  const ctx=`This is one question of a decision interview. Write in the language with code "${lang}", plainly, and address the user directly and informally. Use only the facts given; say what you do not know.\n\nBackground: ${deck.context||''}\n\nAnswers so far:\n${opened().filter(x=>has(x.id)).map(x=>`- ${x.title} → ${label(x)}`).join('\n')||'none'}\n\nThe question: ${JSON.stringify({title:q.title,body:q.body,options:q.options,recommended:q.options?.[q.rec]?.label,why:q.why,against:q.counter})}\nThe user's note: ${A[q.id]?.note||'none'}\nDrawings already there: ${X.filter(x=>x.q===q.id).map(x=>x.title).join('; ')||'none'}\n\n`;
+  try{let r;if(k==='visual'){const j=await sample.json(ctx+'Draw one new picture that helps to decide.\n'+SPEC);if(!j||!j.spec||!['flow','compare','hub','day'].includes(j.spec.kind))throw 0;r={title:String(j.title||L('Drawing')),hint:String(j.hint||''),spec:j.spec}}
+    else{const j=await sample(ctx+'Explain in other words, with an everyday example, what is to be decided and what depends on it. At most 90 words, plain text, no formatting.');r={title:L('In other words'),text:j.text}}
+    r={q:q.id,at:Date.now(),...r};if(base)await base.collection('extras').add(r);else X.push(r)}
+  catch(e){toast(e&&e.code==='rate_limited'?L('Too many requests right now. Try again in a minute.'):L('That did not work. Tap again.'))}
+  delete busy[key];frame();if(cards[q.id])cards[q.id].node.querySelectorAll('.x').item(X.filter(x=>x.q===q.id).length-1)?.scrollIntoView({block:'nearest'})};
+
+$('send').onclick=async()=>{const u=unsent();if(!u.length)return;const ids=u.map(q=>q.id);
+  let text=`[grill-deck ${deckId}] ${L('Answers:')}\n`+u.map(q=>`- ${q.id} ${q.title} → ${label(q)||L('no answer')}${arr(A[q.id].want).length?' ['+L('asks for: ')+A[q.id].want.join(', ')+']':''}`).join('\n');while(new TextEncoder().encode(text).length>3900)text=text.slice(0,-50);
+  busy.send=1;frame();let ok=false,why='';
+  try{const s=comments?await comments.canSendToClaude():'off';if(s==='available'){let r;if(thread)r=await comments.sendToClaude({threadId:thread,text});else r=await comments.sendToClaude({anchor:await comments.anchorFor($('send')),text});thread=r.threadId;ok=true}else why=s}catch(e){why=e?.code||L('error');thread=null}
+  delete busy.send;
+  if(ok){ids.forEach(i=>save(i,{sent:true,want:[]}));toast(L('Sent. Claude works on it and puts the next cards here.'))}
+  else toast(base?L('Your answers are saved, but this page cannot reach Claude. Say in the call: “look at the deck”.'):L('It was not sent. Try again.'),null,9000);frame()};
+
+const load=id=>{if(id===deckId)return;unsub.forEach(f=>f());unsub=[];deckId=id;Q=[];A={};X=[];cur=null;for(const k in cards)delete cards[k];base=db.doc('decks/'+id);
+  const bad=()=>toast(L('The connection to the data was lost. Open the page again.'),null,15000);
+  let qa=0,aa=0;
+  unsub.push(base.onSnapshot(s=>{deck=s.data()||{};if(deck.lang&&deck.lang!==lang){lang=deck.lang;chrome()}if(qa&&aa)frame()},bad),
+   base.collection('answers').onSnapshot(s=>{const n={};s.docs.forEach(d=>n[d.id]=d.data());Object.keys({...A,...n}).forEach(i=>{if(A[i]&&n[i]&&A[i].at>n[i].at)n[i]=A[i]});A=n;aa=1;if(qa){frame();Object.keys(cards).forEach(patch)}},bad),
+   base.collection('questions').onSnapshot(s=>{const was=seen&&Q.length;Q=s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(a.order||0)-(b.order||0));if(was&&Q.length>was)toast(L('New questions arrived.'));seen=!s.metadata.fromCache;qa=1;if(aa)frame()},bad),
+   base.collection('extras').onSnapshot(s=>{X=s.docs.map(d=>d.data()).sort((a,b)=>(a.at||0)-(b.at||0));if(qa&&aa)frame()},bad))};
+chrome();if($('empty'))$('empty').textContent=L('Loading the questions…');
+(async()=>{const C=window.claude;if(!C)return $('empty').textContent=L('Open this page in Claude.');
+  C.use('sample').then(x=>sample=x);C.use('comments').then(x=>comments=x);
+  const slow=setTimeout(()=>{if(!Q.length)$('empty')&&($('empty').textContent=L('The questions are slow to arrive. If it stays like this, open the page again.'))},10000);
+  db=await C.use('db');if(!db){clearTimeout(slow);return $('empty').textContent=L('Sign in to Claude to see the questions.')}
+  db.doc('meta/now').onSnapshot(s=>{const d=s.data();if(!d)return;clearTimeout(slow);load(d.deck);
+    if(d.focus&&d.focusAt!==lastFocus){const first=lastFocus===undefined;lastFocus=d.focusAt;if(!first||Date.now()-d.focusAt<60000){const q=Q.find(q=>q.id===d.focus);if(q&&open(q)&&q.id!==cur)toast(L('We are talking about this now: ')+q.title,()=>goto(q.id),8000)}}else if(lastFocus===undefined)lastFocus=d.focusAt??null},()=>toast(L('The saved questions cannot be reached. Open the page again.'),null,15000));
+})();
+document.addEventListener('visibilitychange',()=>{if(document.hidden)Object.keys(timers).forEach(i=>cards[i]&&flush(i))});
+}
+</script></body></html>
